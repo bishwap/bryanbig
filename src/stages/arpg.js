@@ -99,7 +99,7 @@ function createArpg(ctx, cfg) {
   const ragdolls = [], pick = (a) => a[(Math.random() * a.length) | 0];
   let talkT = 3, voiceT = 0;
   function say(line, x, z, color = '#fff') {
-    const sp = textSprite('“' + line + '”', { size: 0.55, color, font: 'bold 30px system-ui,sans-serif' }); sp.position.set(x, 2.7, z);
+    const sp = textSprite('“' + line + '”', { size: 0.5, color, font: 'bold 40px system-ui,sans-serif', wide: 2 }); sp.position.set(x, 2.7, z);
     fx.add(sp, 2.6, (o, k, dt) => { o.position.y += dt * 0.25; o.material.opacity = Math.min(1, k * 4); });
     const now = performance.now();
     if (window.speechSynthesis && now > voiceT && Math.hypot(x - me.x, z - me.z) < 16 && !speechSynthesis.speaking) {
@@ -451,6 +451,7 @@ function createArpg(ctx, cfg) {
       if (me.dead > 0) me.casting = null;
       else if (me.casting.t <= 0) { const ci = me.casting.i; me.casting = null; useAbility(ci, true); }
     }
+    if (cfg.classes && isTouch) { const pk = !me.cls; if (pk !== me._pk) { me._pk = pk; input.showButtons(!pk); } }
     if (upOffer) { const busy = (cfg.classes && !me.cls) || dialogT > 0 || rollT > 0; $('upick').style.display = busy ? 'none' : 'block'; }
     const cb = $('cast'); cb.style.display = me.casting ? 'block' : 'none';
     if (me.casting) { cb.firstChild.style.width = (1 - me.casting.t / me.casting.total) * 100 + '%'; cb.lastChild.textContent = abil[me.casting.i].name; }

@@ -16,14 +16,14 @@ export function canvasTex(w, h, draw) {
   return t;
 }
 
-export function textSprite(text, { color = '#fff', size = 0.5, stroke = '#000', font = 'bold 44px system-ui,sans-serif' } = {}) {
-  const tex = canvasTex(512, 72, (g, w, h) => {
+export function textSprite(text, { color = '#fff', size = 0.5, stroke = '#000', font = 'bold 44px system-ui,sans-serif', wide = 1 } = {}) {
+  const tex = canvasTex(512 * wide, 72, (g, w, h) => {
     g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.lineWidth = 7; g.strokeStyle = stroke; g.strokeText(text, w / 2, h / 2, w - 12);
     g.fillStyle = color; g.fillText(text, w / 2, h / 2, w - 12);
   });
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
-  s.scale.set(size * 7.1, size, 1); s.renderOrder = 10;
+  s.scale.set(size * 7.1 * wide, size, 1); s.renderOrder = 10;
   return s;
 }
 

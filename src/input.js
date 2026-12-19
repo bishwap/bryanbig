@@ -115,6 +115,8 @@ export class Input {
     }
   }
 
+  // Hide touch buttons while a menu is open; `keep` lists ids that stay.
+  showButtons(on, keep = []) { for (const el of this.touchRoot.children) el.style.visibility = on || keep.includes(el.dataset.id) ? '' : 'hidden'; }
   lock(on) {
     this.wantLock = on && !isTouch;
     if (!on && document.pointerLockElement) document.exitPointerLock();

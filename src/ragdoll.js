@@ -16,7 +16,7 @@ export function makeRagdoll(scene, { x, z, r = 0, vx = 0, vz = 0, vy = 9, scale 
     const p = new THREE.Vector3(x + jx * c * scale, jy * scale + 0.1, z - jx * s * scale);
     // upper body gets thrown harder than the feet so the body tumbles
     const k = 0.55 + jy * 0.55, v = new THREE.Vector3(vx * k + (Math.random() - 0.5) * 5 + jx * spin * c, vy * (0.7 + jy * 0.35) + Math.random() * 3, vz * k + (Math.random() - 0.5) * 5 - jx * spin * s);
-    return { p, o: p.clone().addScaledVector(v, -1 / 60) };
+    return { p, o: p.clone().addScaledVector(v, -1 / 60), g: (jy > 1.5 ? 0.26 : jy > 0.7 && !jx ? 0.2 : 0.11) * scale };
   });
   const sticks = S.map(([a, b, rad, key, st]) => {
     let m = null;
@@ -31,7 +31,7 @@ export function makeRagdoll(scene, { x, z, r = 0, vx = 0, vz = 0, vy = 9, scale 
     for (const q of pts) {
       const nx = q.p.x + (q.p.x - q.o.x) * 0.992, ny = q.p.y + (q.p.y - q.o.y) * 0.992 - 24 * h * h, nz = q.p.z + (q.p.z - q.o.z) * 0.992;
       q.o.copy(q.p); q.p.set(nx, ny, nz);
-      if (q.p.y < 0.1) { q.p.y = 0.1; q.o.y = q.p.y + (q.p.y - q.o.y) * 0.35; q.o.x = q.p.x - (q.p.x - q.o.x) * 0.72; q.o.z = q.p.z - (q.p.z - q.o.z) * 0.72; }
+      if (q.p.y < q.g) { q.p.y = q.g; q.o.y = q.p.y + (q.p.y - q.o.y) * 0.35; q.o.x = q.p.x - (q.p.x - q.o.x) * 0.72; q.o.z = q.p.z - (q.p.z - q.o.z) * 0.72; }
     }
     for (let i = 0; i < 5; i++) for (const k of sticks) {
       d.subVectors(k.b.p, k.a.p); const l = d.length() || 1e-4, f = (l - k.len) / l * 0.5 * k.st;
@@ -48,7 +48,7 @@ export function makeRagdoll(scene, { x, z, r = 0, vx = 0, vz = 0, vy = 9, scale 
         k.m.position.copy(k.a.p).addScaledVector(d, 0.5); k.m.quaternion.setFromUnitVectors(UP, d.multiplyScalar(1 / l)); k.m.scale.set(k.rad, l, k.rad);
       }
       head.position.copy(pts[0].p); d.subVectors(pts[0].p, pts[1].p).normalize(); hairM.position.copy(pts[0].p).addScaledVector(d, 0.03 * scale);
-      if (t > 4.5) g.position.y = -(t - 4.5) * 0.9;
+      if (t > 4.5) g.scale.setScalar(Math.max(0.01, 5.5 - t));
       if (t > 5.5) { scene.remove(g); return false; }
       return true;
     },

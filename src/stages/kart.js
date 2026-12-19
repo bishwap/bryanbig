@@ -424,6 +424,7 @@ export function createKart(ctx) {
   }
 
   function drive(dt) {
+    { const vis = ph === 'race' || ph === 'count'; if (vis !== me._tb) { me._tb = vis; input.showButtons(vis); } }
     const m = input.move, racing = ph === 'race' && !me.fin;
     const gas = racing && (isTouch ? !input.down('brake') : m.y > 0.1), brake = racing && (input.down('brake') || m.y < -0.1);
     const steer = racing ? clamp(m.x, -1, 1) : 0;
