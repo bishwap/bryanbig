@@ -1,3 +1,4 @@
+import { mountTitle } from './title3d.js';
 import * as THREE from 'three';
 import { Net } from './net.js';
 import { Input, isTouch } from './input.js';
@@ -66,15 +67,19 @@ function title() {
   const room = new URLSearchParams(location.search).get('room') || 'BUCKS';
   show(`<div class="menu">
     <p class="tag">You have been summoned</p>
-    <h1>${esc(INVITE.buck).toUpperCase()}'S<br>BUCKS QUEST</h1>
+    <h1 class="sr">Bryan's BIG Bucks</h1>
+    <canvas id="title3d" aria-label="Bryan's BIG Bucks"></canvas>
     <p class="lead">The invitation is locked inside four games. Beat each stage with the boys to reveal the dates, the packing list, the location and the itinerary.</p>
     <label class="field">Your name<input id="nm" maxlength="14" placeholder="e.g. Dean" value="${esc(store.name)}" autocomplete="off"></label>
     <label class="field">Squad code<input id="rm" maxlength="10" value="${esc(room)}" autocomplete="off"></label>
     <button class="btn" id="play">ENTER</button>
   </div>`);
+  let unmount = null;
+  try { unmount = mountTitle($('#title3d')); } catch (e) { $('#title3d').remove(); $('.menu h1').classList.remove('sr'); }
   $('#play').onclick = () => {
     const name = $('#nm').value.trim().slice(0, 14);
     if (!name) { $('#nm').focus(); return; }
+    unmount?.();
     store.name = name;
     initAudio(); music('menu'); sfx.ui();
     net.state = { n: name, st: 'hub' };
@@ -102,7 +107,7 @@ function hub() {
     const roster = `<span>Squad <b>${esc(net.room)}</b> ${net.connected ? '' : '(connecting…)'}:</span><span class="chip"><b>${esc(store.name)}</b> (you)</span>` +
       peers.map((p) => `<span class="chip"><b>${esc(p.n)}</b> · ${p.st === 'hub' ? 'in lobby' : (STAGES.find((s) => s.id === p.st)?.title || 'playing')}</span>`).join('');
     const y = screen.scrollTop;
-    show(`<div class="hub"><h2>${esc(INVITE.buck).toUpperCase()}'S BUCKS QUEST</h2>
+    show(`<div class="hub"><h2>BRYAN'S BIG BUCKS</h2>
       <p class="sub">Everyone on the same squad code plays together. Jump into a stage — mates can join mid-game.</p>
       <div class="cards">${cards}</div><div class="roster">${roster}</div>
       <div class="hubbar"><button class="btn small ghost" id="share">Copy invite link</button>
