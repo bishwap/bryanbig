@@ -675,6 +675,19 @@ function hrGhoul() {
   g.traverse((o) => { if (o.material) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.8; } });
   return g;
 }
+function droid() {
+  const g = new THREE.Group(), M = new THREE.MeshStandardMaterial({ color: 0x3ddc84, roughness: 0.45 });
+  const add = (geo, x, y, z, m = M) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
+  add(new THREE.CylinderGeometry(0.42, 0.42, 0.7, 18), 0, 0.85, 0);
+  add(new THREE.SphereGeometry(0.42, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0, 1.26, 0);
+  for (const sx of [-1, 1]) {
+    add(new THREE.CapsuleGeometry(0.09, 0.4, 4, 8), sx * 0.58, 0.9, 0);
+    add(new THREE.CapsuleGeometry(0.1, 0.28, 4, 8), sx * 0.18, 0.3, 0);
+    add(new THREE.CylinderGeometry(0.02, 0.02, 0.26, 6), sx * 0.22, 1.74, 0).rotation.z = -sx * 0.45;
+    add(new THREE.SphereGeometry(0.055, 8, 6), sx * 0.17, 1.42, 0.36, new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xff2020, emissiveIntensity: 1.5 }));
+  }
+  return g;
+}
 function printer() {
   const g = new THREE.Group();
   g.add(box(1.1, 0.8, 0.9, 0xd8d8dc, { y: 0.5 }), box(1.0, 0.1, 0.5, 0x2a2a30, { y: 0.95, z: -0.1 }), box(0.7, 0.03, 0.5, 0xffffff, { y: 0.42, z: 0.6 }),
@@ -744,6 +757,10 @@ export function createDiablo(ctx) {
         wall(scene, boxes, x, z, 3.2, 0.3, 1.6, 0x8a94a8); wall(scene, boxes, x - 1.6, z + 1.2, 0.3, 2.6, 1.6, 0x8a94a8);
         scene.add(box(2.6, 0.1, 1.2, 0xc8b89a, { x, y: 0.85, z: z + 0.9 }), box(0.9, 0.6, 0.08, 0x101418, { x, y: 1.3, z: z + 0.5 }), box(0.8, 0.5, 0.02, 0x4ab8ff, { x, y: 1.3, z: z + 0.56, emissive: 0x2a8adf, glow: 1.2 }));
       }
+      // IT desk
+      wall(scene, boxes, 14.5, -28, 5, 1.4, 1.1, 0x22262e);
+      const it = textSprite('IT HELPDESK · Android Lab', { size: 0.5, color: '#3ddc84' }); it.position.set(13, 3.4, -28); scene.add(it);
+      for (let k = 0; k < 4; k++) scene.add(box(0.3, 0.55, 0.05, 0x101418, { x: 13 + k * 0.8, y: 1.45, z: -28 }), box(0.24, 0.45, 0.02, 0x3ddc84, { x: 13 + k * 0.8, y: 1.45, z: -27.96, emissive: 0x3ddc84, glow: 1.5 }));
       // kitchen
       for (const [x, z] of [[-9, -66], [9, -66], [-9, -80], [9, -80]]) {
         wall(scene, boxes, x, z, 6, 1.6, 1.1, 0xb0b6be);
@@ -777,12 +794,13 @@ export function createDiablo(ctx) {
     kinds: {
       intern: { name: 'Unpaid Intern', hp: 40, speed: 4.4, dmg: 5, range: 1.5, rate: 1.1, aggro: 14, color: 0x6ac0ff, make: intern },
       zombie: { name: 'Corporate Zombie', hp: 80, speed: 2.9, dmg: 10, range: 1.7, rate: 1.4, aggro: 14, color: 0x8fae7a, make: zombie },
+      droid: { name: 'Rogue Android', hp: 65, speed: 3.9, dmg: 8, range: 1.6, rate: 1.1, aggro: 15, color: 0x3ddc84, hop: 0.2, make: droid, radius: 0.6 },
       printer: { name: 'Printer (PC LOAD LETTER)', hp: 110, speed: 2.2, dmg: 13, range: 1.9, rate: 1.7, aggro: 9, color: 0xd8d8dc, hop: 0.3, make: printer, radius: 0.8 },
       chicken: { name: 'Raw Chicken', hp: 42, speed: 4.3, dmg: 6, range: 1.6, rate: 1.1, aggro: 14, color: 0xf2c4b8, hop: 0.25, make: chicken },
       chef: { name: 'Gordon, Head of Catering', hp: 620, speed: 3.2, dmg: 13, range: 2.4, rate: 1.4, aggro: 20, color: 0xf4f4f4, named: true, height: 3, make: zombieChef, radius: 1.1 },
       manager: { name: 'Middle Manager', hp: 130, speed: 2.6, dmg: 9, range: 1.8, rate: 1.5, aggro: 15, color: 0x30343c, make: manager, radius: 0.7, mend: { every: 4, r: 7, amt: 25, say: '"Let\'s circle back"' } },
       hr: { name: 'HR Ghoul', hp: 70, speed: 3.8, dmg: 11, range: 1.7, rate: 1.2, aggro: 16, color: 0x7a3fb8, make: hrGhoul },
-      boss: { name: 'The Undead VP of Ratings', hp: 2000, speed: 2.7, dmg: 16, range: 4, rate: 1.5, aggro: 34, color: 0x14161c, boss: true, scale: 2.6, height: 2.4, make: undeadVP, radius: 1.6, aoe: { every: 4, r: 4.4, delay: 1.5, d: 30 }, summon: 'intern' },
+      boss: { name: 'The Undead VP of Ratings', hp: 2000, speed: 2.7, dmg: 16, range: 4, rate: 1.5, aggro: 34, color: 0x14161c, boss: true, scale: 2.6, height: 2.4, make: undeadVP, radius: 1.6, aoe: { every: 4, r: 4.4, delay: 1.5, d: 30 }, summon: 'droid' },
     },
     abilities: [
       { icon: '📎', name: 'Stapler Shot', type: 'bolt', dmg: 21, cd: 0.4, range: 15, color: 0xd5121a },
@@ -793,8 +811,8 @@ export function createDiablo(ctx) {
     phases: [
       { text: (a) => `Reception: get past the Unpaid Interns ${Math.min(9, a.kills)}/9`, at: [0, -14],
         enter: (a) => a.pack('intern', 10, 0, -14, 7), done: (a) => a.kills >= 9 },
-      { text: (a) => `Open plan: clear the cubicle farm ${Math.min(12, a.kills)}/12`, at: [0, -42], banner: 'BADGE ACCEPTED · OPEN PLAN<small>"Do you have a minute?" They never stop asking.</small>',
-        enter: (a) => { a.pack('zombie', 9, 0, -40, 10); a.pack('printer', 4, 0, -48, 10); }, done: (a) => a.kills >= 12 },
+      { text: (a) => `Open plan: clear the cubicle farm ${Math.min(12, a.kills)}/12`, at: [0, -42], banner: 'BADGE ACCEPTED · OPEN PLAN<small>IT lost control of the Android test devices. Again.</small>',
+        enter: (a) => { a.pack('zombie', 6, 0, -40, 10); a.pack('printer', 3, 0, -48, 10); a.pack('droid', 5, 10, -34, 4); }, done: (a) => a.kills >= 12 },
       { text: (a) => (a.count('chef') ? '☠️ Kitchen: defeat Gordon, Head of Catering' : 'Kitchen cleared'), at: [0, -74], banner: 'MASTERCHEF FRIDAYS<small>"It\'s RAW!" Someone microwaved fish again.</small>',
         enter: (a) => { a.spawn('chef', 0, -78); a.pack('chicken', 7, 0, -72, 8); a.sh.cs = 1; }, done: (a) => a.sh.cs && a.count('chef') === 0 },
       { text: (a) => `Meeting rooms: end the meetings ${Math.min(11, a.kills)}/11`, at: [0, -103], banner: 'MEETING ROOMS<small>Kill the Middle Managers first. They "circle back" and heal the rest.</small>',
