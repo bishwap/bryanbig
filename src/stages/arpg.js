@@ -373,7 +373,7 @@ function createArpg(ctx, cfg) {
     if (wow) {
       $('mpb').style.width = me.mana + '%';
       if (phase) qText[s.ph] = phase.text(api);
-      for (let i = 0; i < s.ph; i++) qText[i] = (qText[i] || '').replace(/(\d+)\/(\d+)/, '$2/$2');
+      for (let i = 0; i < s.ph; i++) qText[i] = (qText[i] || cfg.phases[i].text(api)).replace(/(\d+)\/(\d+)/, '$2/$2');
       $('qlog').innerHTML = '<b>Quest Log</b>' + cfg.phases.slice(0, s.ph + 1).map((p, i) => `<div class="${i < s.ph ? 'dn' : ''}">${i < s.ph ? '✓' : '•'} ${qText[i] || p.text(api)}</div>`).join('');
     }
     if (d4) $('gold').innerHTML = `<b>${me.gold}</b> gold${me.dodgeCd > 0 ? ` · evade ${Math.ceil(me.dodgeCd)}s` : ' · evade ready'}`;

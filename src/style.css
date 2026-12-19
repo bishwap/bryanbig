@@ -165,3 +165,4 @@ button{font:inherit;color:inherit;cursor:pointer}
 .rpg .dialog{z-index:3}
 @media (orientation:portrait){.obj{max-width:56vw;font-size:12px}}
 @media (max-width:760px){.obj{left:auto;right:calc(8px + env(safe-area-inset-right));transform:none;max-width:52vw}}
+@media (max-width:900px){.rpg.d4 .frame.tgt{top:calc(66px + env(safe-area-inset-top));width:220px}.touchdev .rpg .gold{top:calc(124px + env(safe-area-inset-top))}}
