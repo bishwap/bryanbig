@@ -1,3 +1,4 @@
+import { billboard as adBoard, solarArray, bucket } from '../props.js';
 import * as THREE from 'three';
 import { isTouch } from '../input.js';
 import { sfx, music, engine } from '../audio.js';
@@ -327,6 +328,11 @@ export function createKart(ctx) {
     g.position.set(x, y, z); g.rotation.y = ry; scene.add(g);
     clubs.push({ g, singers, notes, x, y, z, seen: false });
   };
+  ['big', 'kfc', 'house', 'tennis', 'hotpot', 'wagyu', 'solar', 'apple', 'sophia', 'boba', 'chef', 'big', 'glee', 'sophia'].forEach((id, k) => {
+    const d = N * (0.03 + k * 0.066), p = place(d, outLat(d, HW + 3)), s = at(d), b = adBoard(id, 8, 2.5);
+    b.position.set(p.x, p.y - 1, p.z); { const l = Math.hypot(s.x - p.x, s.z - p.z) || 1; b.rotation.y = Math.atan2(-s.tx + (s.x - p.x) / l * 0.6, -s.tz + (s.z - p.z) / l * 0.6); } scene.add(b);
+  });
+  [0.2, 0.5, 0.75].forEach((f, k) => { const d = N * f, p = place(d, outLat(d, HW + 3)), s = at(d), o = k === 1 ? bucket(5) : solarArray(4, 2); o.position.set(p.x, p.y, p.z); o.rotation.y = s.h; scene.add(o); });
   for (const f of [0.085, 0.36, 0.63, 0.86]) {
     const d = N * f, lat = outLat(d, HW + 5.5), p = place(d, lat), s = at(d);
     const slab = box(13, 1.2, 9, 0x3a2a30, { x: p.x, y: p.y - 0.62, z: p.z }); slab.rotation.y = s.h + Math.PI / 2; scene.add(slab);

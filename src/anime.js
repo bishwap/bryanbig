@@ -76,29 +76,31 @@ export function animAnime(g, dt, { moving = false, aim = 0, dance = 0, speed = 1
 // Maid outfit bolted onto the rig: skirt, apron, bows, frilly headband, cat-ear headset, RGB blaster.
 const mat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, ...o });
 const MAID = { white: mat(0xcfcfd6), black: mat(0x15151c, { side: THREE.DoubleSide }), pink: mat(0xff3a7a), inner: mat(0xff9ac0), gun: mat(0x222230), rgb: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff3ad8).multiplyScalar(2.5) }) };
+const GEO = new Map(), EARS = {};
+const geo = (C, ...a) => { let m = GEO.get(C); if (!m) GEO.set(C, (m = {})); return m[a.join()] || (m[a.join()] = new C(...a)); };
 export function maidDress(earColor = 0x222222) {
   return (r) => {
     const add = (bone, geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); bone?.add(o); return o; };
-    const frill = (R, n, y, bone, z = 0) => { for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; add(bone, new THREE.SphereGeometry(R * 0.13, 8, 6), MAID.white, Math.sin(a) * R, y, Math.cos(a) * R + z); } };
-    add(r.hips, new THREE.CylinderGeometry(0.115, 0.3, 0.3, 24, 1, true), MAID.black, 0, -0.07, 0); // skirt
+    const frill = (R, n, y, bone, z = 0) => { for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; add(bone, geo(THREE.SphereGeometry, R * 0.13, 8, 6), MAID.white, Math.sin(a) * R, y, Math.cos(a) * R + z); } };
+    add(r.hips, geo(THREE.CylinderGeometry, 0.115, 0.3, 0.3, 24, 1, true), MAID.black, 0, -0.07, 0); // skirt
     frill(0.295, 30, -0.22, r.hips);
-    add(r.hips, new THREE.CylinderGeometry(0.125, 0.125, 0.045, 20), MAID.white, 0, 0.075, 0); // waistband
-    add(r.hips, new THREE.BoxGeometry(0.2, 0.26, 0.012), MAID.white, 0, -0.07, -0.235, 0.36); // apron skirt
-    add(r.spine, new THREE.BoxGeometry(0.15, 0.2, 0.012), MAID.white, 0, 0.1, -0.1, -0.08); // apron bib
-    for (const sx of [-1, 1]) add(r.hips, new THREE.ConeGeometry(0.07, 0.17, 4), MAID.white, sx * 0.09, 0.07, 0.135, 0, 0, sx * 1.35).scale.z = 0.4; // back bow
-    for (const sx of [-1, 1]) add(r.neck, new THREE.ConeGeometry(0.035, 0.08, 4), MAID.pink, sx * 0.04, -0.01, -0.06, 0, 0, sx * 1.57).scale.z = 0.5; // neck bow
-    const hb = add(r.head, new THREE.TorusGeometry(0.105, 0.012, 6, 20, Math.PI), MAID.white, 0, 0.085, -0.005);
-    for (let i = 0; i <= 8; i++) { const a = (i / 8) * Math.PI; add(hb, new THREE.SphereGeometry(0.02, 8, 6), MAID.white, Math.cos(a) * 0.115, Math.sin(a) * 0.115, 0); }
-    const ear = mat(earColor);
+    add(r.hips, geo(THREE.CylinderGeometry, 0.125, 0.125, 0.045, 20), MAID.white, 0, 0.075, 0); // waistband
+    add(r.hips, geo(THREE.BoxGeometry, 0.2, 0.26, 0.012), MAID.white, 0, -0.07, -0.235, 0.36); // apron skirt
+    add(r.spine, geo(THREE.BoxGeometry, 0.15, 0.2, 0.012), MAID.white, 0, 0.1, -0.1, -0.08); // apron bib
+    for (const sx of [-1, 1]) add(r.hips, geo(THREE.ConeGeometry, 0.07, 0.17, 4), MAID.white, sx * 0.09, 0.07, 0.135, 0, 0, sx * 1.35).scale.z = 0.4; // back bow
+    for (const sx of [-1, 1]) add(r.neck, geo(THREE.ConeGeometry, 0.035, 0.08, 4), MAID.pink, sx * 0.04, -0.01, -0.06, 0, 0, sx * 1.57).scale.z = 0.5; // neck bow
+    const hb = add(r.head, geo(THREE.TorusGeometry, 0.105, 0.012, 6, 20, Math.PI), MAID.white, 0, 0.085, -0.005);
+    for (let i = 0; i <= 8; i++) { const a = (i / 8) * Math.PI; add(hb, geo(THREE.SphereGeometry, 0.02, 8, 6), MAID.white, Math.cos(a) * 0.115, Math.sin(a) * 0.115, 0); }
+    const ear = EARS[earColor] || (EARS[earColor] = mat(earColor));
     for (const sx of [-1, 1]) {
-      add(r.head, new THREE.ConeGeometry(0.045, 0.1, 4), ear, sx * 0.075, 0.205, 0, 0, 0, -sx * 0.3);
-      add(r.head, new THREE.ConeGeometry(0.026, 0.06, 4), MAID.inner, sx * 0.075, 0.2, -0.014, 0, 0, -sx * 0.3);
-      add(r.head, new THREE.CylinderGeometry(0.04, 0.04, 0.03, 12), MAID.gun, sx * 0.108, 0.07, 0.005, 0, 0, Math.PI / 2);
-      add(r.head, new THREE.TorusGeometry(0.04, 0.007, 6, 14), MAID.rgb, sx * 0.125, 0.07, 0.005, 0, Math.PI / 2, 0);
+      add(r.head, geo(THREE.ConeGeometry, 0.045, 0.1, 4), ear, sx * 0.075, 0.205, 0, 0, 0, -sx * 0.3);
+      add(r.head, geo(THREE.ConeGeometry, 0.026, 0.06, 4), MAID.inner, sx * 0.075, 0.2, -0.014, 0, 0, -sx * 0.3);
+      add(r.head, geo(THREE.CylinderGeometry, 0.04, 0.04, 0.03, 12), MAID.gun, sx * 0.108, 0.07, 0.005, 0, 0, Math.PI / 2);
+      add(r.head, geo(THREE.TorusGeometry, 0.04, 0.007, 6, 14), MAID.rgb, sx * 0.125, 0.07, 0.005, 0, Math.PI / 2, 0);
     }
-    add(r.head, new THREE.BoxGeometry(0.008, 0.008, 0.1), MAID.gun, -0.1, 0.035, -0.05, 0, 0.5, 0); // mic
+    add(r.head, geo(THREE.BoxGeometry, 0.008, 0.008, 0.1), MAID.gun, -0.1, 0.035, -0.05, 0, 0.5, 0); // mic
     const sgn = r.handR.position.x < 0 ? -1 : 1, blaster = new THREE.Group();
-    blaster.add(new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.07, 0.045), MAID.gun), new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.012, 0.05), MAID.rgb), new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.1, 0.04), MAID.gun));
+    blaster.add(new THREE.Mesh(geo(THREE.BoxGeometry, 0.28, 0.07, 0.045), MAID.gun), new THREE.Mesh(geo(THREE.BoxGeometry, 0.2, 0.012, 0.05), MAID.rgb), new THREE.Mesh(geo(THREE.BoxGeometry, 0.05, 0.1, 0.04), MAID.gun));
     blaster.children[1].position.y = 0.02; blaster.children[2].position.set(-sgn * 0.06, -0.07, 0);
     blaster.position.set(sgn * 0.13, 0.03, 0); r.handR.add(blaster);
   };

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Coop } from '../coop.js';
 import { isTouch } from '../input.js';
 import { sfx, music } from '../audio.js';
+import { poster, billboard, solarArray, bucket, hotpot, tennisCourt, appleBin } from '../props.js';
 import { makeViewmodel } from '../guns.js';
 import { animeChar, animAnime, maidDress } from '../anime.js';
 import { noiseNormal, canvasNormal, motes, glowTex } from '../gfx.js';
@@ -120,6 +121,17 @@ export function createFps(ctx) {
   // Boba stall
   W(-26, -20, 4, 4, 3, 0xf7c6d9, null);
   const boba = textSprite('🧋 BOBA BRYAN', { size: 1.1, color: '#ff5fa2' }); boba.position.set(-26, 4, -20); scene.add(boba);
+
+  // world dressing: Bryan's favourite things
+  const put = (o, x, y, z, ry = 0) => { o.position.set(x, y, z); o.rotation.y = ry; scene.add(o); return o; };
+  [['glee', -18, 29.94, Math.PI], ['house', 18, 29.94, Math.PI], ['wagyu', -9, -29.94, 0], ['solar', 9, -29.94, 0]].forEach(([id, x, z, ry]) => put(poster(id, 7), x, 4.2, z, ry));
+  [['chef', -29.94, -4, Math.PI / 2], ['sophia', -29.94, 20, Math.PI / 2], ['apple', 29.94, -6, -Math.PI / 2], ['big', 29.94, -20, -Math.PI / 2], ['tennis', 29.94, 6, -Math.PI / 2]].forEach(([id, x, z, ry]) => put(poster(id, 7), x, 4.2, z, ry));
+  put(poster('kfc', 4), -11, 2.6, 3.03, 0); put(poster('hotpot', 4), 11, 2.6, 0.97, Math.PI); put(poster('boba', 3.6), -23.97, 1.8, -20, Math.PI / 2);
+  put(billboard('kfc', 10, 9), -40, 0, -18, Math.PI / 2); put(billboard('hotpot', 10, 9), 40, 0, 14, -Math.PI / 2); put(billboard('glee', 10, 9), 6, 0, 40, Math.PI); put(billboard('sophia', 9, 9), -24, 0, 40, Math.PI);
+  put(bucket(7), 44, 18, -30); put(bucket(1.2), -25, 3, -19); put(bucket(1), 3, 0, -22.6);
+  put(solarArray(8, 2), 0, 5.5, -29); put(solarArray(4, 1), -11, 4.5, 1.6); put(solarArray(4, 1), 11, 4.5, 1.6); put(solarArray(2, 2), 0, 3.2, -7);
+  put(tennisCourt(8, 15), 22, 0, -3, 0); put(hotpot(), -24, 0, -14); put(hotpot(), -21, 0, -24.5); boxes.push({ x0: -25.1, x1: -22.9, z0: -15.1, z1: -12.9, h: 1 }, { x0: -22.1, x1: -19.9, z0: -25.6, z1: -23.4, h: 1 });
+  put(appleBin(), 8, 0, -23.6); put(appleBin(), -27, 0, 27, 2.2); boxes.push({ x0: 7.5, x1: 8.5, z0: -24.1, z1: -23.1, h: 1.2 });
 
   // ----- viewmodel -----
   const vm = makeViewmodel(), gun = vm.root; camera.add(gun);
@@ -395,7 +407,7 @@ export function createFps(ctx) {
     pitchKick *= 0.8; recoil = Math.max(0, recoil - dt * 9);
     camera.position.set(me.x, me.y + 1.6 + Math.sin(bobT) * 0.035 - (me.dead > 0 ? 1.2 : 0), me.z);
     camera.rotation.set(me.pitch + pitchKick, me.yaw, 0);
-    gun.position.set(0.17 + Math.cos(bobT * 0.5) * 0.006, -0.17 + Math.sin(bobT) * 0.006, -0.42 + recoil * 0.04);
+    gun.position.set(Math.min(0.17, 0.19 * camera.aspect) + Math.cos(bobT * 0.5) * 0.006, -0.17 + Math.sin(bobT) * 0.006, -0.42 + recoil * 0.04);
     gun.rotation.x = recoil * 0.06; vm.update(dt, me.reload > 0 ? 1 - me.reload / GUNS[me.gun].reload : -1);
     dust(dt, me.x, me.z);
 

@@ -3,6 +3,7 @@ import { Coop } from '../coop.js';
 import { isTouch } from '../input.js';
 import { sfx, music } from '../audio.js';
 import { noiseNormal, motes } from '../gfx.js';
+import { poster, billboard, solarArray, bucket, hotpot, tennisCourt, appleBin } from '../props.js';
 import { FX, box, wall, makeDude, animDude, textSprite, emojiSprite, canvasTex, collide, rand, clamp, angLerp } from '../util.js';
 
 // Shared action-RPG engine used by Stage 2 (third-person, WoW-style) and Stage 3 (isometric, Diablo-style).
@@ -286,6 +287,7 @@ function createArpg(ctx, cfg) {
       if (!pickTarget(a.range)) { ui.toast('No target in range'); return; }
       me.casting = { i, t: 1.5, total: 1.5 }; return;
     }
+    if ((a.type === 'chain' || a.type === 'charge') && !pickTarget(a.range)) { ui.toast('No target in range'); return; }
     me.mana -= cost;
     const crit = Math.random() < 0.2 + up.crit;
     const dmg = Math.round((a.dmg || 0) * rand(0.85, 1.2) * me.bonus * up.dmg * (me.cls?.dmg ?? 1) * (crit ? 2 : 1)), cs = crit ? '!' : '';
@@ -331,7 +333,8 @@ function createArpg(ctx, cfg) {
       const t = pickTarget(a.range); if (!t) { ui.toast('No target in range'); return; }
       const dx = t.x - me.x, dz = t.z - me.z, d = Math.hypot(dx, dz) || 1, R = a.r * up.area;
       fx.beam(new THREE.Vector3(me.x, 0.8, me.z), new THREE.Vector3(t.x, 0.8, t.z), a.color, 0.3, 0.5);
-      me.x += (dx / d) * Math.max(0, d - 1.8); me.z += (dz / d) * Math.max(0, d - 1.8); me.r = Math.atan2(dx, dz); collide(me, 0.45, boxes); me.iframe = 1.5; me.target = t.id;
+      for (let left = Math.max(0, d - 1.8); left > 0; left -= 0.35) { const st = Math.min(0.35, left); me.x += (dx / d) * st; me.z += (dz / d) * st; collide(me, 0.45, boxes); }
+      me.x = clamp(me.x, cfg.bounds[0], cfg.bounds[1]); me.z = clamp(me.z, cfg.bounds[2], cfg.bounds[3]); me.r = Math.atan2(dx, dz); me.iframe = 1.5; me.target = t.id;
       fx.ring(me.x, me.z, R, a.color, 0.4); fx.burst(me.x, 0.6, me.z, a.color, 26, 9, 0.2); sfx.boom(); fx.text(a.shout, me.x, 3.1, me.z, '#fff', 0.5);
       for (const e of coop.ents.values()) if (Math.hypot(e.x - me.x, e.z - me.z) < R + 0.8) { strike(e, dmg); fx.text(dmg + cs, e.x, 2.2, e.z, '#ffe14a', 0.5); }
       coop.emit('pfx', { k: 'nova', a: [me.x, me.z], r: R, c: a.color }); coop.emit('taunt', { x: me.x, z: me.z, r: R + 6 });
@@ -587,6 +590,10 @@ export function createWow(ctx) {
       '<span style="color:#ff80ff">[Linus] whispers: speaking of raids, this raid is sponsored by…</span>',
     ],
     build(scene, boxes, gfx) {
+      const put = (o, x, y, z, ry = 0) => { o.position.set(x, y, z); o.rotation.y = ry; scene.add(o); return o; };
+      ['boba', 'kfc', 'glee', 'house', 'chef', 'tennis', 'solar', 'hotpot', 'wagyu', 'apple', 'sophia', 'big', 'glee', 'hotpot'].forEach((id, k) => { const sx = k % 2 ? 1 : -1; put(billboard(id, 7, 3.2), sx * 10.5, 0, -6 - k * 17, -sx * Math.PI / 2 + sx * 0.35); });
+      put(tennisCourt(8, 16), -20, 0, -100, 0.3); put(hotpot(), 9, 0, -180); put(hotpot(), -9, 0, -186); put(hotpot(), 12, 0, -196); put(bucket(3), -12, 0, -20); put(bucket(2.2), 13, 0, -120);
+      put(solarArray(5, 3), 17, 0, -84, -0.5); put(solarArray(5, 3), -17, 0, -138, 0.5); put(solarArray(3, 1), 14, 4.4, 5); put(appleBin(), 8.5, 0, 2, -0.6); put(appleBin(), -7, 0, -172, 0.5);
       scene.fog = new THREE.Fog(0xa9c8e0, 80, 300);
       const sd = gfx.sky(scene, { elevation: 22, azimuth: 150, turbidity: 3, rayleigh: 1.1, envIntensity: 0.6 });
       scene.add(new THREE.HemisphereLight(0xcfe6ff, 0x4a7a3a, 0.5));
@@ -796,6 +803,9 @@ export function createDiablo(ctx) {
     loot: ['Lanyard of Access', 'Red Swingline Stapler', 'Standing Desk of the Whale', 'Ergonomic Mouse', 'Ratings Report (Unread)', "Bryan's Missing Mug", 'Noise-Cancelling Headset', 'Company Hoodie', 'Golden Parking Pass'],
     lootColor: '#ff8a1f', aoeColor: 0xd5121a, beaconColor: 0x4ab8ff,
     build(scene, boxes, gfx) {
+      const put = (o, x, y, z, ry = 0) => { o.position.set(x, y, z); o.rotation.y = ry; scene.add(o); return o; };
+      ['house', 'tennis', 'apple', 'solar', 'chef', 'wagyu', 'glee', 'sophia', 'hotpot', 'kfc', 'boba', 'big'].forEach((id, k) => { put(poster(id, 4.6, 0.5), -17.9, 2.8, -2 - k * 12, Math.PI / 2); const f = put(poster(id, 5, 0.35), 15 - (k % 3) * 2, 0.04, 2 - k * 12.5 - 5); f.rotation.x = -Math.PI / 2; f.material.polygonOffset = true; f.material.polygonOffsetFactor = -2; });
+      put(appleBin(), -16.5, 0, 9, 0.8); put(appleBin(), 16.5, 0, -60, -0.8); put(bucket(1.4), -16.5, 0, -20); put(bucket(1.4), 16.3, 0, -95); put(hotpot(), -15, 0, -66); put(hotpot(), 14.5, 0, -118); put(solarArray(3, 1), -15.5, 0, -40, 0.6); put(solarArray(3, 1), 15.5, 0, -132, -0.6);
       scene.background = new THREE.Color(0x04060a); scene.fog = new THREE.Fog(0x060a10, 40, 90);
       gfx.gradEnv(scene, 0x0a1220, 0x1a3a5a, 0x06080c, { envIntensity: 0.5, visible: false });
       scene.add(new THREE.HemisphereLight(0xb8d0ff, 0x1a2230, 1.0));
