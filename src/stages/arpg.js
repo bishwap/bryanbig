@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Coop } from '../coop.js';
 import { isTouch } from '../input.js';
+import { makeRagdoll } from '../ragdoll.js';
 import { sfx, music } from '../audio.js';
 import { noiseNormal, motes } from '../gfx.js';
 import { poster, billboard, solarArray, bucket, hotpot, tennisCourt, appleBin } from '../props.js';
@@ -41,7 +42,8 @@ function createArpg(ctx, cfg) {
     <div class="upick" id="upick"></div><div class="ups" id="ups"></div><div class="prompt" id="prompt"></div><div class="dialog" id="dialog"></div><div class="vig" id="vig"></div><div class="dead" id="dead"></div>
     <div class="help" id="help">${iso ? 'WASD move' : 'Click to lock mouse · WASD move · Mouse look'} · Hold click / 1 attack · 2 3 4 5 abilities · 7 8 9 pick an upgrade · E talk${d4 ? ' · SPACE evade · walk over loot to pick it up' : ''}</div>`;
   const $ = (id) => ui.hud.querySelector('#' + id);
-  input.setButtons([...abil.map((a, i) => ({ id: 'a' + (i + 1), label: a.icon, cls: (i === 0 ? 'big ' : '') + 'p' + (i === 4 ? 7 : i + 1) })), { id: 'act', label: '💬', cls: 'p5' }, ...(d4 ? [{ id: 'dodge', label: '⤳', cls: 'p6' }] : []), ...(cfg.mount ? [{ id: 'mount', label: '🚙', cls: 'p6' }] : [])]);
+  const SUB = { bolt: 'Attack', nova: 'Nova', heal: 'Heal', big: 'Blast', charge: 'Charge', zone: 'Hotpot', chain: 'Flare', line: 'Serve', none: 'Class' };
+  input.setButtons([{ id: 'a1', label: abil[0].icon, sub: 'Attack', cls: 'big' }, ...[1, 3, 4].map((i) => ({ id: 'a' + (i + 1), label: abil[i].icon, sub: SUB[abil[i].type] })), { id: 'a3', label: abil[2].icon, sub: 'Heal', tone: 'util' }, { id: 'act', label: '💬', sub: 'Talk', tone: 'util' }, ...(d4 ? [{ id: 'dodge', label: '⤳', sub: 'Evade', tone: 'util' }] : []), ...(cfg.mount ? [{ id: 'mount', label: '🚙', sub: 'Truck', tone: 'util' }] : [])]);
   input.lock(!iso);
   music(cfg.music);
   ui.banner(cfg.intro, 3200);
@@ -56,7 +58,7 @@ function createArpg(ctx, cfg) {
     if (me.cls) return; me.cls = cfg.classes[i]; $('cpick').style.display = 'none'; sfx.quest();
     body.userData.torso.material.color.set(me.cls.color);
     ui.toast(`You are a <b>${me.cls.name}</b>. ${me.cls.desc}`);
-    if (me.cls.sig) { abil[4] = me.cls.sig; const el = ui.hud.querySelectorAll('.bar .ab')[4]; el.title = me.cls.sig.name; el.childNodes[1].textContent = me.cls.sig.icon; const tb = input.touchRoot.querySelector('[data-id=a5]'); if (tb) tb.firstChild.textContent = me.cls.sig.icon; ui.toast(`<b>Class move (5):</b> ${me.cls.sig.icon} ${me.cls.sig.name}`); }
+    if (me.cls.sig) { abil[4] = me.cls.sig; const el = ui.hud.querySelectorAll('.bar .ab')[4]; el.title = me.cls.sig.name; el.childNodes[1].textContent = me.cls.sig.icon; const tb = input.touchRoot.querySelector('[data-id=a5]'); if (tb) { tb.firstChild.textContent = me.cls.sig.icon; if (tb.children[0]) tb.children[0].textContent = SUB[me.cls.sig.type]; } ui.toast(`<b>Class move (5):</b> ${me.cls.sig.icon} ${me.cls.sig.name}`); }
   }
   if (cfg.classes) $('cpick').querySelectorAll('button').forEach((b) => { b.onclick = () => pickClass(+b.dataset.i); });
   let zoneName = cfg.zone, unlocked = -1;
@@ -93,6 +95,18 @@ function createArpg(ctx, cfg) {
   function takeUp(i) {
     if (!upOffer?.[i]) return; const u = upOffer[i]; u.f(); upTaken.push(u.i); upPending--; upOffer = null; sfx.pickup();
     ui.toast(`<b>${u.i} ${u.n}</b>: ${u.d}`); $('ups').textContent = upTaken.join(''); showUps();
+  }
+  const ragdolls = [], pick = (a) => a[(Math.random() * a.length) | 0];
+  let talkT = 3, voiceT = 0;
+  function say(line, x, z, color = '#fff') {
+    const sp = textSprite('“' + line + '”', { size: 0.55, color, font: 'bold 30px system-ui,sans-serif' }); sp.position.set(x, 2.7, z);
+    fx.add(sp, 2.6, (o, k, dt) => { o.position.y += dt * 0.25; o.material.opacity = Math.min(1, k * 4); });
+    const now = performance.now();
+    if (window.speechSynthesis && now > voiceT && Math.hypot(x - me.x, z - me.z) < 16 && !speechSynthesis.speaking) {
+      voiceT = now + 6000;
+      const u = new SpeechSynthesisUtterance(line), v = speechSynthesis.getVoices().find((v) => /en[-_]IN/i.test(v.lang));
+      if (v) { u.voice = v; u.lang = v.lang; u.volume = 0.55; u.rate = 1.1; speechSynthesis.speak(u); }
+    }
   }
   const strike = (e, d) => { if (up.rage && (cfg.kinds[e.k].boss || isElite(e))) d = Math.round(d * (1 + up.rage)); coop.hit(e.id, d, { n: ctx.name }); if (up.leech && me.dead <= 0) me.hp = Math.min(100, me.hp + d * up.leech); return d; };
   const zones = [];
@@ -147,6 +161,12 @@ function createArpg(ctx, cfg) {
     elite: (e) => isElite(e),
     onDie(m) {
       const kd = cfg.kinds[m.k];
+      if (kd.rag && (m.rv || Math.random() < 0.35)) {
+        const rv = m.rv || [rand(-5, 5), rand(-5, 5)];
+        if (ragdolls.length > 14) ragdolls.shift().remove();
+        ragdolls.push(makeRagdoll(scene, { x: m.x, z: m.z, r: Math.atan2(rv[0], rv[1]), vx: rv[0], vz: rv[1], vy: m.rv ? 10 : 5, scale: kd.scale || 1, ...kd.rag }));
+        if (kd.lines) say(pick(kd.lines.die), m.x, m.z, '#ffd0d0');
+      }
       fx.burst(m.x, 1, m.z, kd.color, kd.boss ? 60 : 12, kd.boss ? 12 : 5, kd.boss ? 0.3 : 0.14);
       const loot = cfg.loot[(Math.random() * cfg.loot.length) | 0];
       fx.text(loot, m.x, 2.4, m.z, cfg.lootColor, 0.55);
@@ -188,7 +208,7 @@ function createArpg(ctx, cfg) {
     if (me.dead > 0 || won) return;
     if (me.iframe > 0) { fx.text('Evaded', me.x, 2.6, me.z, '#9ad8ff', 0.4); return; }
     if (me.casting && wow) me.casting.t = Math.min(me.casting.total, me.casting.t + 0.3);
-    if (me.mt) { me.mt = false; ui.toast('Dismounted'); }
+    if (me.mt) d *= 0.6;
     d *= (me.cls?.take ?? 1) * up.take;
     me.hp -= d; me.lastHurt = 0; sfx.hurt();
     $('vig').style.opacity = 0.6; setTimeout(() => { $('vig').style.opacity = 0; }, 200);
@@ -369,7 +389,7 @@ function createArpg(ctx, cfg) {
       if (frozen && document.pointerLockElement) document.exitPointerLock();
       if (frozen) for (let i = 0; i < cfg.classes.length; i++) if (input.hit('w' + (i + 1))) pickClass(i);
       const m = frozen ? { x: 0, y: 0 } : input.move;
-      if (cfg.mount && !frozen && input.hit('mount')) { if (s.ph < cfg.mount.ph) ui.toast('🔒 You have no mount yet'); else if (me.lastHurt < 3) ui.toast('Cannot mount in combat'); else { me.mt = !me.mt; sfx.boost(); } }
+      if (cfg.mount && !frozen && input.hit('mount')) { if (s.ph < cfg.mount.ph) ui.toast('🔒 You have no mount yet'); else { me.mt = !me.mt; sfx.boost(); } }
       const fxv = -Math.sin(camYaw), fzv = -Math.cos(camYaw), rx = Math.cos(camYaw), rz = -Math.sin(camYaw);
       const vx = fxv * m.y + rx * m.x, vz = fzv * m.y + rz * m.x;
       if (d4 && input.hit('dodge') && me.dodgeCd <= 0) {
@@ -379,7 +399,20 @@ function createArpg(ctx, cfg) {
       if (me.dash > 0) { me.dash -= dt; me.x += me.dvx * 30 * dt; me.z += me.dvz * 30 * dt; moving = true; }
       else if (Math.hypot(vx, vz) > 0.1) {
         if (me.casting) { me.casting = null; ui.toast('<span style="color:#f66">Interrupted</span>'); }
-        const spd = (me.mt ? 16 : 7.5) * up.spd; me.x += vx * spd * dt; me.z += vz * spd * dt; moving = true;
+        me.bonk = Math.max(0, (me.bonk || 0) - dt);
+        const spd = (me.mt ? (me.bonk > 0 ? 7 : 16) : 7.5) * up.spd; me.x += vx * spd * dt; me.z += vz * spd * dt; moving = true;
+        if (me.mt && me.dead <= 0) { // run people over
+          const now = performance.now();
+          for (const e of coop.ents.values()) {
+            const kd = cfg.kinds[e.k];
+            if ((e.rcd || 0) > now || Math.hypot(e.x - me.x, e.z - me.z) > (kd.radius || 0.6) + 1.5) continue;
+            e.rcd = now + 900;
+            const big = kd.boss || kd.named || isElite(e);
+            coop.hit(e.id, big ? 45 : 999, { n: ctx.name, rv: [vx * spd * 0.9 + rand(-2, 2), vz * spd * 0.9 + rand(-2, 2)] });
+            fx.text(big ? 'BONK' : pick(['ROAD KILL', 'BULLETPROOF', 'AUTOPILOT ENGAGED', 'RECALL NOTICE', 'SPLAT']), e.x, 3, e.z, '#ffe14a', 0.6);
+            fx.burst(e.x, 1, e.z, 0xffffff, 10, 7, 0.12); sfx.boom(); me.bonk = big ? 0.5 : 0.12; navigator.vibrate?.(30);
+          }
+        }
         if (me.cast <= 0) me.r = angLerp(me.r, Math.atan2(vx, vz), Math.min(1, dt * 12));
       }
       collide(me, 0.45, boxes);
@@ -480,6 +513,12 @@ function createArpg(ctx, cfg) {
     Object.assign(coop.me, { x: me.x, y: 0, z: me.z, r: me.r, hp: me.hp });
     coop.update(dt, { n: ctx.name });
     fx.update(dt);
+    for (let i = ragdolls.length - 1; i >= 0; i--) if (!ragdolls[i].update(dt)) ragdolls.splice(i, 1);
+    if ((talkT -= dt) <= 0) {
+      talkT = rand(2.4, 4.2);
+      const near = [...coop.ents.values()].filter((e) => cfg.kinds[e.k].lines && Math.hypot(e.x - me.x, e.z - me.z) < 18);
+      if (near.length) { const e = pick(near); say(pick(cfg.kinds[e.k].lines.idle), e.x, e.z); }
+    }
     cfg.tick?.(dt, camera.position.x, camera.position.z);
 
     // objective + beacon
@@ -508,20 +547,12 @@ function createArpg(ctx, cfg) {
     if (s.ph >= cfg.phases.length && !won && rollT <= 0) { won = true; ui.banner(cfg.winText, 4000); ctx.win(); }
   }
 
-  return { scene, camera, update, look: cfg.look, me, drops, gainXp, useAbility, coop, dispose() { coop.dispose(); music(null); } };
+  return { scene, camera, update, look: cfg.look, me, drops, gainXp, useAbility, coop, ragdolls, dispose() { coop.dispose(); music(null); } };
 }
 
 // =====================================================================
 // Stage 2 — World of Bobacraft
 // =====================================================================
-function slime() {
-  const g = new THREE.Group();
-  const b = new THREE.Mesh(new THREE.SphereGeometry(0.8, 14, 10), new THREE.MeshLambertMaterial({ color: 0xd9a86c, transparent: true, opacity: 0.82 }));
-  b.scale.y = 0.75; b.position.y = 0.6; g.add(b);
-  for (let i = 0; i < 6; i++) { const p = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), new THREE.MeshBasicMaterial({ color: 0x1a0d05 })); p.position.set(rand(-0.4, 0.4), rand(0.2, 0.5), rand(-0.4, 0.4)); g.add(p); }
-  g.add(box(0.12, 0.16, 0.05, 0x111111, { x: -0.22, y: 0.8, z: 0.68 }), box(0.12, 0.16, 0.05, 0x111111, { x: 0.22, y: 0.8, z: 0.68 }));
-  return g;
-}
 function kraken() {
   const g = new THREE.Group();
   const cup = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.1, 3.4, 20), new THREE.MeshLambertMaterial({ color: 0xe8c9a0, transparent: true, opacity: 0.9 }));
@@ -541,15 +572,23 @@ function tree(scene, boxes, x, z, s = 1) {
   scene.add(t, l, l2); boxes.push({ x0: x - 0.5, x1: x + 0.5, z0: z - 0.5, z1: z + 0.5, h: 5 });
 }
 
-function terracotta() {
-  const g = makeDude({ skin: 0xb5764a, shirt: 0xa5623a, pants: 0x8a5230, hair: 0x7a4426 });
-  g.add(box(0.14, 0.14, 0.14, 0x7a4426, { y: 1.98 })); g.userData.armR.add(box(0.05, 1.5, 0.05, 0x5a3a20, { y: -0.5, z: 0.2 }));
-  return g;
-}
-function generalTso() {
-  const g = chicken();
-  const hat = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.3, 12), new THREE.MeshStandardMaterial({ color: 0xc8a020, metalness: 0.7, roughness: 0.3 })); hat.position.set(0, 1.68, 0.5);
-  g.add(hat, box(0.9, 0.5, 0.06, 0xb01818, { y: 0.9, z: -0.72 })); g.scale.setScalar(2.2);
+const CALLS = {
+  idle: ['Hello sir, I am calling from Microsoft', 'Your computer is having virus, sir', 'Kindly do the needful', 'Please buy the gift cards, sir', 'Sir, do not hang up', 'Your car warranty has expired, sir', 'I am Kevin from the Windows department', 'Please be holding the line', 'Open the TeamViewer, sir', 'What are the three digits on the back?', 'Sir, do not redeem it!', 'Am I audible, sir?', 'This is your final notice', 'One moment, I am transferring you'],
+  die: ['WHY DID YOU REDEEM IT?!', 'The line is dropping, sir!', 'I will revert back to you!', 'Please rate this call 5 stars...', 'Do one thing... aaargh'],
+};
+// Scam call-centre staff: office wear, lanyard, headset with boom mic.
+function caller(tier) {
+  const shirt = [0xe9eef7, 0x7fb4ff, 0xb01818][tier], k = (Math.random() * 3) | 0;
+  const g = makeDude({ skin: [0xa9744f, 0x9a6642, 0xb98558][k], shirt, pants: tier === 2 ? 0x101018 : 0x24283a, hair: 0x0c0c0c, tie: tier === 2 ? 0xf2c230 : tier ? 0x1c2a55 : null });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x15161c, roughness: 0.5 });
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.025, 6, 16, Math.PI), dark); band.position.set(0, 1.7, 0); g.add(band);
+  for (const sx of [-1, 1]) { const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.05, 12), dark); cup.rotation.z = Math.PI / 2; cup.position.set(sx * 0.26, 1.69, 0); g.add(cup); }
+  const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.26, 6), dark); boom.rotation.x = Math.PI / 2.4; boom.position.set(0.25, 1.62, 0.12); g.add(boom);
+  const micLed = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), new THREE.MeshStandardMaterial({ color: 0x40ff60, emissive: 0x40ff60, emissiveIntensity: 2 })); micLed.position.set(0.23, 1.57, 0.25); g.add(micLed);
+  g.add(box(0.03, 0.34, 0.02, 0x2a6ae0, { x: -0.07, y: 1.26, z: 0.2 }), box(0.03, 0.34, 0.02, 0x2a6ae0, { x: 0.07, y: 1.26, z: 0.2 }), box(0.16, 0.2, 0.02, 0xffffff, { y: 1.02, z: 0.21 }));
+  if (tier === 2 || k === 1) g.add(box(0.14, 0.03, 0.03, 0x0c0c0c, { y: 1.615, z: 0.23 }));
+  if (tier === 2) g.userData.armL.add(box(0.26, 0.34, 0.03, 0x8a5a2a, { y: -0.6, z: 0.12 }));
+  else { const ph = box(0.08, 0.16, 0.03, 0x15161c, { y: -0.64, z: 0.08, emissive: 0x3a7aff, glow: 0.6 }); g.userData.armR.add(ph); }
   return g;
 }
 function cybertruck() {
@@ -693,9 +732,9 @@ export function createWow(ctx) {
       },
     }],
     kinds: {
-      slime: { name: 'Boba Slime', hp: 55, speed: 3.1, dmg: 6, range: 1.7, rate: 1.3, aggro: 10, color: 0xd9a86c, hop: 0.5, make: slime, radius: 0.8 },
-      terra: { name: 'Terracotta Warrior', hp: 90, speed: 3.4, dmg: 9, range: 1.9, rate: 1.4, aggro: 13, color: 0xa5623a, make: terracotta, radius: 0.6 },
-      tso: { name: 'General Tso <Elite>', hp: 520, speed: 3.6, dmg: 13, range: 2.6, rate: 1.3, aggro: 18, color: 0xf2c4b8, named: true, height: 3.6, hop: 0.2, make: generalTso, radius: 1.3 },
+      slime: { name: 'Scam Caller', hp: 55, speed: 3.1, dmg: 6, range: 1.7, rate: 1.3, aggro: 10, color: 0xdfe6f2, make: () => caller(0), radius: 0.6, rag: { shirt: 0xe9eef7, pants: 0x24283a }, lines: CALLS },
+      terra: { name: 'Tech Support Agent', hp: 90, speed: 3.4, dmg: 9, range: 1.9, rate: 1.4, aggro: 13, color: 0x7fb4ff, make: () => caller(1), radius: 0.6, rag: { shirt: 0x7fb4ff, pants: 0x1c2030 }, lines: CALLS },
+      tso: { name: '“Steve from Microsoft” <Team Lead>', hp: 520, speed: 3.6, dmg: 13, range: 2.6, rate: 1.3, aggro: 18, color: 0xb01818, named: true, height: 2.2, scale: 1.7, make: () => caller(2), radius: 1.1, rag: { shirt: 0xb01818, pants: 0x101018 }, lines: { idle: ['I am the supervisor, sir', 'This call is being recorded for training', 'Sir, I am Steve. From Microsoft.', 'Kindly do the needful or I will escalate', 'Your refund is processing, give me remote access'], die: ['I will be escalating this!', 'My name was never Steve...'] } },
       kraken: { name: 'Tapi-Oka, Guardian of the Gate', hp: 1500, speed: 2.3, dmg: 14, range: 3.6, rate: 1.6, aggro: 32, color: 0xe8c9a0, boss: true, height: 5.6, make: kraken, radius: 1.8, aoe: { every: 4.5, r: 4.2, delay: 1.6, d: 28 }, summon: 'slime' },
     },
     abilities: [
@@ -705,14 +744,14 @@ export function createWow(ctx) {
       { icon: '📦', name: 'Drop Tip', type: 'big', dmg: 115, cd: 13, range: 22, color: 0xf2601c, shout: 'LINUS DROPPED IT', mana: 35, unlock: 5 },
     ],
     phases: [
-      { text: () => '❗ Speak with Linus', at: [3.5, -4], talk: { npc: 0, say: 'Welcome to Bobacraft! Bryan\'s packing list is locked behind the <i>Gates of China</i>, way up north. Spells here run on <i>insulin</i>, and boba burns through it. The Boba Slimes up the path are carrying vials. <i>Recover 8 Insulin Vials</i> and I\'ll get the Sugar Gate opened.' } },
-      { text: (a) => `Insulin Vials recovered: ${Math.min(8, a.kills)}/8`, at: [0, -32], banner: 'QUEST ACCEPTED<small>Slay Boba Slimes for Insulin Vials. Grab the 💉 on the road to refill.</small>',
+      { text: () => '❗ Speak with Linus', at: [3.5, -4], talk: { npc: 0, say: 'Welcome to Bobacraft! Bryan\'s packing list is locked behind the <i>Gates of China</i>, way up north. Spells here run on <i>insulin</i>, and boba burns through it. The Scam Callers up the path are carrying vials. <i>Recover 8 Insulin Vials</i> and I\'ll get the Sugar Gate opened.' } },
+      { text: (a) => `Insulin Vials recovered: ${Math.min(8, a.kills)}/8`, at: [0, -32], banner: 'QUEST ACCEPTED<small>Slay Scam Callers for Insulin Vials. Grab the 💉 on the road to refill.</small>',
         enter: (a) => a.pack('slime', 11, 0, -32, 18),
         tick: (a) => { if (a.sh.ph === 1 && a.count('slime') < 5) a.pack('slime', 3, 0, -32, 18); },
         done: (a) => a.kills >= 8 },
       { text: () => '❓ Return to Linus', at: [3.5, -4], banner: 'VIALS RECOVERED<small>Return to Linus</small>', talk: { npc: 0, say: 'Barely expired, nice. The Sugar Gate is open and I taught you <i>Thermal Paste Nova</i>. Head north to the Great Wall and find Elon. He sells mounts. Allegedly.' } },
-      { text: () => '❗ Travel north through the Sugar Gate and find Elon', at: [-5, -72], banner: 'THE SUGAR GATE IS OPEN<small>New spell: Thermal Paste Nova. Follow the road north.</small>', enter: (a) => a.clear('slime'), talk: { npc: 1, say: 'Walking to China? Not very first-principles. Take a Cybertruck: <i>press M to mount</i>. Full self-driving next year. The pass is held by Terracotta Warriors and their boss, <i>General Tso</i>. Clear them and the Great Wall opens.' } },
-      { text: (a) => `Terracotta Warriors: ${Math.min(8, a.kills)}/8 · ${a.count('tso') ? 'Defeat General Tso' : '✓ General Tso'}`, at: (a) => (a.kills >= 8 ? [0, -146] : [0, -112]), banner: 'MOUNT UNLOCKED: CYBERTRUCK<small>Press M to ride. Clear the pass and defeat General Tso.</small>',
+      { text: () => '❗ Travel north through the Sugar Gate and find Elon', at: [-5, -72], banner: 'THE SUGAR GATE IS OPEN<small>New spell: Thermal Paste Nova. Follow the road north.</small>', enter: (a) => a.clear('slime'), talk: { npc: 1, say: 'Walking to China? Not very first-principles. Take a Cybertruck: <i>press M to mount</i>. Full self-driving next year. The pass is held by Tech Support Agents and their boss, <i>Steve from Microsoft</i>. Clear them and the Great Wall opens.' } },
+      { text: (a) => `Tech Support Agents: ${Math.min(8, a.kills)}/8 · ${a.count('tso') ? 'Defeat Steve from Microsoft' : '✓ Steve from Microsoft'}`, at: (a) => (a.kills >= 8 ? [0, -146] : [0, -112]), banner: 'MOUNT UNLOCKED: CYBERTRUCK<small>Press M to ride. Clear the pass and defeat Steve from Microsoft.</small>',
         enter: (a) => { a.pack('terra', 10, 0, -112, 15); a.spawn('tso', 0, -146); a.sh.ts = 1; },
         done: (a) => a.sh.ts && a.kills >= 8 && a.count('tso') === 0 },
       { text: () => '❗ Pass the Great Wall and clear customs with the Colonel', at: [4, -170], banner: 'THE GREAT WALL IS OPEN<small>New spell: Drop Tip. China is just ahead.</small>', talk: { npc: 2, say: 'Anything to declare? Eleven herbs? Spices? Good. One problem: the Gate of China is guarded by <i>Tapi-Oka</i>. Tanks in front, healers behind, and <i>don\'t stand in the boba</i>.' } },

@@ -42,10 +42,10 @@ export class Input {
     document.body.appendChild(stickEl); this.stickEl = stickEl;
     const start = (e) => {
       for (const t of e.changedTouches) {
-        const left = t.clientX < innerWidth * 0.42 && !this.stickId;
+        const left = t.clientX < innerWidth * 0.45 && !this.stickId;
         if (left) {
           this.stickId = t.identifier + 1; this.stickO = { x: t.clientX, y: t.clientY };
-          stickEl.style.display = 'block'; stickEl.style.left = t.clientX + 'px'; stickEl.style.top = t.clientY + 'px';
+          stickEl.classList.add('on'); stickEl.style.left = t.clientX + 'px'; stickEl.style.top = t.clientY + 'px'; stickEl.style.bottom = 'auto';
         } else this.touches.set(t.identifier, { x: t.clientX, y: t.clientY });
       }
       e.preventDefault();
@@ -53,13 +53,19 @@ export class Input {
     const move = (e) => {
       for (const t of e.changedTouches) {
         if (this.stickId === t.identifier + 1) {
-          let dx = (t.clientX - this.stickO.x) / 46, dy = (t.clientY - this.stickO.y) / 46;
-          const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; }
-          this.stick.x = dx; this.stick.y = -dy;
-          stickEl.firstChild.style.transform = `translate(${dx * 34}px,${dy * 34}px)`;
+          const R = 50, o = this.stickO;
+          let dx = (t.clientX - o.x) / R, dy = (t.clientY - o.y) / R;
+          const l = Math.hypot(dx, dy);
+          if (l > 1) { // base follows the thumb so you never run out of travel
+            o.x += dx / l * (l - 1) * R; o.y += dy / l * (l - 1) * R; dx /= l; dy /= l;
+            stickEl.style.left = o.x + 'px'; stickEl.style.top = o.y + 'px';
+          }
+          const dz = 0.12, m = Math.min(1, l), k = m < dz ? 0 : (m - dz) / (1 - dz) / (m || 1);
+          this.stick.x = dx * k; this.stick.y = -dy * k;
+          stickEl.firstChild.style.transform = `translate(${dx * 38}px,${dy * 38}px)`;
         } else {
           const p = this.touches.get(t.identifier);
-          if (p) { this.lookX += (t.clientX - p.x) * 2.2; this.lookY += (t.clientY - p.y) * 2.2; p.x = t.clientX; p.y = t.clientY; }
+          if (p) { const ax = t.clientX - p.x, ay = t.clientY - p.y, g = 1.5 + Math.min(1.6, Math.hypot(ax, ay) * 0.07); this.lookX += ax * g; this.lookY += ay * g; p.x = t.clientX; p.y = t.clientY; }
         }
       }
       e.preventDefault();
@@ -67,8 +73,8 @@ export class Input {
     const end = (e) => {
       for (const t of e.changedTouches) {
         if (this.stickId === t.identifier + 1) {
-          this.stickId = 0; this.stick.x = this.stick.y = 0; stickEl.style.display = 'none';
-          stickEl.firstChild.style.transform = '';
+          this.stickId = 0; this.stick.x = this.stick.y = 0; stickEl.classList.remove('on');
+          stickEl.style.left = stickEl.style.top = stickEl.style.bottom = ''; stickEl.firstChild.style.transform = '';
         }
         this.touches.delete(t.identifier);
       }
@@ -84,11 +90,21 @@ export class Input {
     this.touchRoot.innerHTML = '';
     this.btnHeld.clear();
     if (!isTouch) return;
+    // Thumb arc: the main button sits in the corner, the rest fan out around it in two rings.
+    const RING = [[104, 60, [0, 45, 90]], [180, 52, [0, 30, 60, 90]]];
+    let n = 0;
     for (const b of list) {
       const el = document.createElement('button');
-      el.className = 'tbtn ' + (b.cls || ''); el.innerHTML = b.label; el.dataset.id = b.id;
+      const main = /\bbig\b/.test(b.cls || '');
+      el.className = 'tbtn ' + (main ? 'big ' : '') + (b.tone || ''); el.innerHTML = b.label + (b.sub ? `<small>${b.sub}</small>` : ''); el.dataset.id = b.id;
+      let cx = 64, cy = 68, size = 92;
+      if (!main) {
+        const ring = RING[n < 3 ? 0 : 1], a = ring[2][(n < 3 ? n : n - 3) % ring[2].length] * Math.PI / 180; n++;
+        cx += Math.cos(a) * ring[0]; cy += Math.sin(a) * ring[0]; size = ring[1];
+      }
+      el.style.cssText = `width:${size}px;height:${size}px;right:calc(${Math.round(cx - size / 2)}px + env(safe-area-inset-right));bottom:calc(${Math.round(cy - size / 2)}px + env(safe-area-inset-bottom))`;
       el.addEventListener('touchstart', (e) => {
-        this.btnHeld.add(b.id); this.pressed.add('btn:' + b.id); el.classList.add('on');
+        this.btnHeld.add(b.id); this.pressed.add('btn:' + b.id); el.classList.add('on'); navigator.vibrate?.(8);
         for (const t of e.changedTouches) this.touches.set(t.identifier, { x: t.clientX, y: t.clientY });
         e.preventDefault();
       }, { passive: false });

@@ -145,7 +145,7 @@ export function createFps(ctx) {
     <div class="prompt" id="prompt"></div><div class="bar" id="bar"><i></i></div><div class="vig" id="vig"></div>
     <div class="dead" id="dead"></div><div class="help" id="help">Click to lock mouse · WASD move · Click shoot · R reload · Space jump · B buy menu · 1/2 switch weapon · G grenade</div>`;
   const $ = (id) => ui.hud.querySelector('#' + id);
-  input.setButtons([{ id: 'fire', label: '🔫', cls: 'big p1' }, { id: 'jump', label: '⤒', cls: 'p2' }, { id: 'act', label: 'E', cls: 'p3' }, { id: 'reload', label: '↻', cls: 'p4' }, { id: 'buy', label: '$', cls: 'p5' }, { id: 'nade', label: '💣', cls: 'p6' }, { id: 'scope', label: '◎', cls: 'p7' }]);
+  input.setButtons([{ id: 'fire', label: '🔫', sub: 'Fire', cls: 'big' }, { id: 'jump', label: '⤒', sub: 'Jump' }, { id: 'reload', label: '↻', sub: 'Reload' }, { id: 'scope', label: '◎', sub: 'Scope' }, { id: 'swap', label: '⇄', sub: 'Swap', tone: 'util' }, { id: 'nade', label: '💣', sub: 'Nade', tone: 'util' }, { id: 'buy', label: '$', sub: 'Buy', tone: 'util' }]);
   input.lock(true);
   music('fps');
   ui.banner('COUNTER-STAG<small>The gamer maids want the Slurpee machine. Hold the 7-Eleven for 5 rounds.</small>', 3500);
@@ -369,7 +369,8 @@ export function createFps(ctx) {
       const G = GUNS[me.gun];
       if (input.hit('buy')) toggleBuy(!buyOpen);
       if (buyOpen) { for (let i = 0; i < 5; i++) if (input.hit('w' + (i + 1))) buy(i); }
-      else { if (input.hit('w1')) equip('ak' in me.owned ? 'ak' : 'awp' in me.owned ? 'awp' : 'usp'); if (input.hit('w2')) equip('usp'); if (input.hit('w3') && 'awp' in me.owned) equip('awp'); }
+      else { if (input.hit('swap')) { const o = ['usp', 'ak', 'awp'].filter((k) => k in me.owned); equip(o[(o.indexOf(me.gun) + 1) % o.length]); }
+        if (input.hit('w1')) equip('ak' in me.owned ? 'ak' : 'awp' in me.owned ? 'awp' : 'usp'); if (input.hit('w2')) equip('usp'); if (input.hit('w3') && 'awp' in me.owned) equip('awp'); }
       if (G.scope && !buyOpen) { if (isTouch) { if (input.hit('scope')) me.scoped = !me.scoped; } else me.scoped = input.down('scope') && me.reload <= 0; } else me.scoped = false;
       if (input.hit('nade') && me.nades > 0 && !buyOpen) {
         me.nades--; camera.getWorldDirection(dir);

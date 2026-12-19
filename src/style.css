@@ -69,16 +69,17 @@ button{font:inherit;color:inherit;cursor:pointer}
 .touchdev .help{display:none}
 
 /* touch controls */
-.stick{display:none;position:fixed;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:2px solid #fff5;background:#fff1;pointer-events:none;z-index:9}
-.stick i{position:absolute;left:30px;top:30px;width:50px;height:50px;border-radius:50%;background:#fff7}
-.tbtn{position:absolute;pointer-events:auto;width:62px;height:62px;border-radius:50%;border:2px solid #fff7;background:#0006;font-size:22px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0}
-.tbtn.on{background:#fff5}
-.tbtn.big{width:84px;height:84px;font-size:30px}
-.tbtn.p1{right:calc(22px + env(safe-area-inset-right));bottom:calc(26px + env(safe-area-inset-bottom))}
-.tbtn.p2{right:calc(118px + env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom))}
-.tbtn.p3{right:calc(100px + env(safe-area-inset-right));bottom:calc(90px + env(safe-area-inset-bottom))}
-.tbtn.p4{right:calc(26px + env(safe-area-inset-right));bottom:calc(122px + env(safe-area-inset-bottom))}
-.tbtn.p5{right:calc(26px + env(safe-area-inset-right));bottom:calc(194px + env(safe-area-inset-bottom))}
+.stick{display:none;position:fixed;left:calc(96px + env(safe-area-inset-left));bottom:calc(40px + env(safe-area-inset-bottom));width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:2px solid #fff4;background:radial-gradient(#fff0 55%,#fff2);pointer-events:none;z-index:9;opacity:.45;transition:opacity .15s}
+.touchdev.playing .stick{display:block}
+.stick:not(.on){margin:0 0 0 -60px}
+.stick.on{opacity:1}
+.stick i{position:absolute;left:32px;top:32px;width:52px;height:52px;border-radius:50%;background:#fffa;box-shadow:0 2px 10px #0008}
+.tbtn{position:absolute;pointer-events:auto;border-radius:50%;border:2px solid #fff8;background:#0b0e18a8;color:#fff;font-size:22px;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0;line-height:1;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);box-shadow:0 2px 10px #0007;transition:transform .06s,background .06s;-webkit-tap-highlight-color:transparent;touch-action:none}
+.tbtn small{font:700 8.5px system-ui;letter-spacing:.06em;text-transform:uppercase;opacity:.85;margin-top:3px;max-width:92%;overflow:hidden;white-space:nowrap}
+.tbtn.on{background:#fff6;transform:scale(.92)}
+.tbtn.big{font-size:32px;border-color:#ffcf4a;background:#3a2a05b0}
+.tbtn.big small{font-size:10px}
+.tbtn.util{border-color:#8fd0ff99}
 
 /* ---------- Stage 1: CS ---------- */
 .cs{font-family:"Courier New",monospace;color:#ffb000;text-shadow:0 0 6px #000,1px 1px 0 #000}
@@ -89,7 +90,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .cs .hitm{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;opacity:0;background:linear-gradient(45deg,transparent 46%,#fff 46%,#fff 54%,transparent 54%),linear-gradient(-45deg,transparent 46%,#fff 46%,#fff 54%,transparent 54%)}
 .cs .bl{position:absolute;left:calc(14px + env(safe-area-inset-left));bottom:10px;font-size:30px;font-weight:700}
 .cs .br{position:absolute;right:calc(14px + env(safe-area-inset-right));bottom:10px;font-size:30px;font-weight:700;text-align:right}
-.touchdev .cs .bl{bottom:auto;top:44px;font-size:20px}.touchdev .cs .br{bottom:auto;top:112px;font-size:18px;right:auto;left:calc(14px + env(safe-area-inset-left));text-align:left}
+.touchdev .cs .bl{bottom:auto;top:calc(44px + env(safe-area-inset-top));font-size:17px;display:flex;gap:10px;align-items:baseline}.touchdev .cs .bl small,.touchdev .cs .br small{display:none}.touchdev .cs .br{bottom:calc(6px + env(safe-area-inset-bottom));right:auto;left:50%;transform:translateX(-50%);font-size:18px;text-align:center;white-space:nowrap}
 .cs small{font-size:12px;display:block;opacity:.8}
 .cs .bar{position:absolute;left:50%;top:70%;width:200px;margin-left:-100px;height:12px;border:1px solid #ffb000;display:none}
 .cs .bar i{display:block;height:100%;background:#ffb000;width:0}
@@ -138,8 +139,6 @@ button{font:inherit;color:inherit;cursor:pointer}
 .cs .buy button{display:flex;width:100%;gap:10px;align-items:center;margin:4px 0;padding:9px 10px;background:#0006;border:1px solid #d8a02a66;border-radius:5px;color:#fff;font-size:15px;text-align:left;cursor:pointer}
 .cs .buy button u{color:#ffc23a;text-decoration:none;font-weight:700}.cs .buy button b{margin-left:auto;color:#7dff6a}.cs .buy button.no{opacity:.45}.cs .buy button.no b{color:#f66}
 .cs .buy p{margin:8px 0 0;font-size:12px;opacity:.75}
-.tbtn.p6{right:calc(100px + env(safe-area-inset-right));bottom:calc(166px + env(safe-area-inset-bottom));width:50px;height:50px}
-.tbtn.p7{right:calc(174px + env(safe-area-inset-right));bottom:calc(90px + env(safe-area-inset-bottom));width:50px;height:50px}
 
 .rpg .mpb{height:7px;background:#013;border-radius:3px;overflow:hidden;margin-top:2px}.rpg .mpb i{display:block;height:100%;background:linear-gradient(#59f,#14c);width:100%}
 .rpg .xp{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));width:min(300px,60vw);height:13px;background:#000a;border:1px solid #b8962e;border-radius:4px;overflow:hidden;font-size:10px;text-align:center;line-height:12px}
@@ -217,4 +216,4 @@ button{font:inherit;color:inherit;cursor:pointer}
 .rpg .upick button span{grid-row:1/3;font-size:24px;align-self:center}.rpg .upick button b{color:#ffd54a;font-size:12px}.rpg .upick button small{font-size:11px;opacity:.85}
 .rpg .ups{position:absolute;left:calc(10px + env(safe-area-inset-left));top:calc(118px + env(safe-area-inset-top));font-size:15px;letter-spacing:1px;max-width:180px;text-shadow:0 1px 2px #000}
 @media (max-width:600px){.rpg .upick button{grid-template-columns:1fr;text-align:center}.rpg .upick button span{grid-row:auto}.rpg .upick button small{font-size:10px}}
-.touchdev .rpg .upick{bottom:auto;top:calc(64px + env(safe-area-inset-top))}
+.touchdev .rpg .upick{bottom:auto;top:calc(64px + env(safe-area-inset-top));width:min(440px,94vw)}.touchdev .rpg .upick button{grid-template-columns:1fr;text-align:center;padding:5px 4px}.touchdev .rpg .upick button span{grid-row:auto;font-size:18px}.touchdev .rpg .upick button small{font-size:10px}

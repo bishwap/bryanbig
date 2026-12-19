@@ -274,7 +274,7 @@ export function createKart(ctx) {
     <div class="fin" id="fin"><b>CONGRATS, LEGENDS!</b><span>See you at my bucks. — Bryan</span></div><div class="carpick" id="carpick"></div><button class="btn startbtn" id="go">START RACE ▶</button>
     <div class="help" id="khelp" style="position:absolute;left:50%;bottom:10px;transform:translateX(-50%);font:12px system-ui;font-style:normal;opacity:.8;white-space:nowrap">${isTouch ? '' : 'W gas · A/D steer · S brake · SPACE drift (hold in corners, release for turbo) · E use item · hold W just before GO for a rocket start'}</div>`;
   const $ = (id) => ui.hud.querySelector('#' + id);
-  input.setButtons([{ id: 'drift', label: 'DRIFT', cls: 'big p1' }, { id: 'item', label: '🧋', cls: 'p2' }, { id: 'brake', label: 'BRAKE', cls: 'p3' }]);
+  input.setButtons([{ id: 'drift', label: '💨', sub: 'Drift', cls: 'big' }, { id: 'brake', label: '⏷', sub: 'Brake' }, { id: 'item', label: '🧋', sub: 'Item', tone: 'util' }]);
   input.lock(false);
   music('kart');
   const eng = engine();
