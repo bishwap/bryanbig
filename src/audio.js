@@ -55,6 +55,7 @@ export const sfx = {
   crash() { noise(0.3, { vol: 0.35, freq: 900 }); },
   drift() { noise(0.08, { vol: 0.05, freq: 3000, type: 'bandpass', q: 3 }); },
   win() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, 0.22, { vol: 0.18, at: i * 0.13 })); },
+  choir(fs) { fs.forEach((f) => { tone(f, 0.7, { type: 'triangle', vol: 0.11 }); tone(f * 2.005, 0.7, { type: 'sine', vol: 0.06 }); tone(f * 0.5, 0.7, { type: 'sine', vol: 0.07 }); }); },
   quest() { [392, 523, 659].forEach((f, i) => tone(f, 0.3, { type: 'triangle', vol: 0.2, at: i * 0.12 })); },
 };
 

@@ -21,8 +21,8 @@ const STAGES = [
     desc: 'Journey to China: pick a class, collect insulin, ride a Cybertruck, raid the gate.' },
   { id: 'd4', hook: 'Survive the Nielsen office to get the location', n: 'Stage 3', em: '🔥', title: 'DIABLO: NIELSEN HQ', key: 'location', reward: 'the location', make: createDiablo,
     desc: 'Fight through the Nielsen offices: corporate zombies, middle managers and the Q4 Review.' },
-  { id: 'kart', hook: 'Win the downhill race to get the itinerary', n: 'Stage 4', em: '🏎️', title: 'GAMBLE RUMBLE KART', key: 'itinerary', reward: 'the itinerary', make: createKart,
-    desc: 'Take your Tesla down Mt Akina. Finish top 3 against the tofu shop AE86.' },
+  { id: 'kart', hook: 'Race to the tip of Mount Dick to get the itinerary', n: 'Stage 4', em: '🏎️', title: 'GAMBLE RUMBLE KART', key: 'itinerary', reward: 'the itinerary', make: createKart,
+    desc: 'Pick your Tesla and race up Mount Dick, from the base to the tip. Finish top 3.' },
 ];
 
 const DEV = new URLSearchParams(location.search).has('dev');
