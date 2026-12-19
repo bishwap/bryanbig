@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { isTouch } from '../input.js';
 import { sfx, music, engine } from '../audio.js';
+import { noiseNormal, motes } from '../gfx.js';
 import { FX, box, textSprite, emojiSprite, canvasTex, rand, clamp, lerp, angLerp } from '../util.js';
 
 const PTS = [
@@ -19,20 +20,35 @@ const ITEMS = { boba: '🧋', zinger: '🍗', ludicrous: '⚡' };
 
 function makeCar(color, { truck = false, panda = false } = {}) {
   const g = new THREE.Group();
-  g.add(box(1.9, 0.55, 4.2, color, { y: 0.55 }));
+  const paint = new THREE.MeshPhysicalMaterial({ color, metalness: truck ? 1 : 0.55, roughness: truck ? 0.28 : 0.3, clearcoat: truck ? 0 : 1, clearcoatRoughness: 0.08 });
+  const glass = new THREE.MeshPhysicalMaterial({ color: 0x0a1018, metalness: 0.9, roughness: 0.05, clearcoat: 1 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x0c0c0e, roughness: 0.7 });
+  // side profiles (z forward, y up), extruded across the width
+  const prof = (pts, w, mat, bevel = 0.07) => {
+    const sh = new THREE.Shape(); pts.forEach(([z, y], i) => (i ? sh.lineTo(z, y) : sh.moveTo(z, y)));
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: w - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 1 });
+    geo.translate(0, 0, -(w - bevel * 2) / 2); geo.rotateY(-Math.PI / 2);
+    const m = new THREE.Mesh(geo, mat); g.add(m); return m;
+  };
   if (truck) {
-    const cab = box(1.8, 0.7, 2.6, color, { y: 1.05, z: -0.3 }); cab.rotation.x = 0.16; g.add(cab);
-    g.add(box(1.7, 0.08, 0.1, 0xffffff, { y: 0.86, z: 2.1, emissive: 0xffffff }));
+    prof([[-2.2, 0.35], [2.2, 0.35], [2.25, 0.85], [0.35, 1.62], [-2.2, 1.0]], 1.95, paint, 0.03);
+    prof([[1.75, 1.0], [0.42, 1.55], [-0.9, 1.4], [-0.9, 1.05]], 1.99, glass, 0.01);
+    g.add(box(1.8, 0.06, 0.08, 0xffffff, { y: 0.9, z: 2.25, emissive: 0xffffff, glow: 5 }));
+    g.add(box(1.8, 0.06, 0.08, 0xff2020, { y: 0.98, z: -2.2, emissive: 0xff2020, glow: 5 }));
   } else {
-    g.add(box(1.6, 0.45, 2.1, 0x10141c, { y: 1.02, z: -0.2 }));
-    g.add(box(1.62, 0.06, 2.12, color, { y: 1.27, z: -0.2 }));
-    if (panda) { g.add(box(1.92, 0.25, 4.22, 0x111111, { y: 0.4 })); g.add(box(1.92, 0.3, 1.2, 0x111111, { y: 0.75, z: 1.5 })); }
-    for (const x of [-0.65, 0.65]) g.add(box(0.4, 0.14, 0.1, 0xfff6c0, { x, y: 0.62, z: 2.1, emissive: 0xfff6c0 }));
+    prof([[-2.05, 0.38], [2.0, 0.38], [2.1, 0.6], [1.95, 0.82], [0.75, 0.95], [-1.3, 0.98], [-2.1, 0.92]], 1.8, paint);
+    prof([[0.85, 0.9], [0.1, 1.36], [-1.0, 1.36], [-1.55, 0.94]], 1.56, glass, 0.05);
+    prof([[0.05, 1.33], [-0.98, 1.33], [-1.0, 1.4], [0.02, 1.4]], 1.4, paint, 0.03);
+    if (panda) { prof([[-2.07, 0.36], [2.03, 0.36], [2.06, 0.58], [-2.08, 0.58]], 1.86, dark, 0.03); prof([[2.0, 0.6], [1.92, 0.86], [0.8, 0.975], [0.8, 0.6]], 1.6, dark, 0.03); }
+    for (const x of [-0.62, 0.62]) g.add(box(0.42, 0.12, 0.08, 0xfff6c0, { x, y: 0.7, z: 2.1, emissive: 0xfff6c0, glow: 5 }));
+    g.add(box(1.6, 0.1, 0.08, 0xff2020, { y: 0.78, z: -2.12, emissive: 0xff2020, glow: 5 }));
+    const wing = box(1.7, 0.05, 0.32, color, { y: 1.18, z: -1.95, roughness: 0.3, metalness: 0.5 }); g.add(wing, box(0.06, 0.2, 0.2, 0x0c0c0e, { x: -0.6, y: 1.06, z: -1.95 }), box(0.06, 0.2, 0.2, 0x0c0c0e, { x: 0.6, y: 1.06, z: -1.95 }));
   }
-  g.add(box(1.7, 0.12, 0.1, 0xff2020, { y: 0.66, z: -2.1, emissive: 0xff2020 }));
+  g.add(box(1.5, 0.1, 3.6, 0x050506, { y: 0.3 }));
   g.wheels = [];
   for (const [x, z] of [[-0.95, 1.3], [0.95, 1.3], [-0.95, -1.3], [0.95, -1.3]]) {
-    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.3, 12), new THREE.MeshLambertMaterial({ color: 0x0a0a0a }));
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.3, 20), new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.85 }));
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.32, 10), new THREE.MeshStandardMaterial({ color: 0xd8dce2, metalness: 1, roughness: 0.25 })); w.add(rim);
     w.rotation.z = Math.PI / 2; w.position.set(x, 0.36, z); g.add(w); g.wheels.push(w);
   }
   return g;
@@ -44,8 +60,10 @@ export function createKart(ctx) {
   scene.background = new THREE.Color(0x1a1436);
   scene.fog = new THREE.Fog(0x2a1c4a, 60, 260);
   const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 500);
-  scene.add(new THREE.HemisphereLight(0xb0a8ff, 0x302040, 1.5));
-  const moonL = new THREE.DirectionalLight(0xfff0d8, 1.3); moonL.position.set(-40, 80, 30); scene.add(moonL);
+  ctx.gfx.gradEnv(scene, 0x0a0a2a, 0x4a2a6a, 0x100818, { envIntensity: 0.7, visible: false });
+  scene.add(new THREE.HemisphereLight(0x9a98ff, 0x403058, 1.0));
+  const flies = motes(scene, { count: 200, range: 40, height: 8, color: 0xc8ff9a, size: 0.16, rise: 0.02, drift: 1.2, opacity: 0.8 });
+  const moonL = new THREE.DirectionalLight(0xcfd8ff, 1.7); moonL.position.set(-40, 80, 30); scene.add(moonL);
   const fx = new FX(scene);
 
   // ----- track -----
@@ -94,7 +112,7 @@ export function createKart(ctx) {
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
     const m = new THREE.Mesh(g, mat); scene.add(m); return m;
   };
-  ribbon((s) => [[s.x + s.tz * HW, s.y, s.z - s.tx * HW], [s.x - s.tz * HW, s.y, s.z + s.tx * HW]], new THREE.MeshLambertMaterial({ map: roadTex, side: THREE.DoubleSide }));
+  ribbon((s) => [[s.x + s.tz * HW, s.y, s.z - s.tx * HW], [s.x - s.tz * HW, s.y, s.z + s.tx * HW]], new THREE.MeshStandardMaterial({ map: roadTex, side: THREE.DoubleSide, roughness: 0.35, metalness: 0.1 }));
   for (const sgn of [1, -1]) {
     const m = ribbon((s) => [[s.x + s.tz * HW * sgn, s.y, s.z - s.tx * HW * sgn], [s.x + s.tz * HW * sgn, s.y + 0.9, s.z - s.tx * HW * sgn]], new THREE.MeshBasicMaterial({ map: railTex, side: THREE.DoubleSide }));
     const uvs = m.geometry.attributes.uv; for (let i = 0; i < uvs.count; i++) uvs.setXY(i, uvs.getY(i) * 2, uvs.getX(i));
@@ -135,7 +153,7 @@ export function createKart(ctx) {
     const p = place(0, 0), g = new THREE.Group();
     g.add(box(0.6, 7, 0.6, 0x333333, { x: -HW - 0.5, y: 3.5 }), box(0.6, 7, 0.6, 0x333333, { x: HW + 0.5, y: 3.5 }));
     const tex = canvasTex(1024, 128, (c) => { c.fillStyle = '#111'; c.fillRect(0, 0, 1024, 128); c.fillStyle = '#ffe14a'; c.font = 'italic bold 84px Impact,sans-serif'; c.textAlign = 'center'; c.fillText("MT BRYAN TOUGE · BUCKS GP", 512, 96, 1000); });
-    const s = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2 + 2, 2), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })); s.position.y = 6.5; g.add(s);
+    const s = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2 + 2, 2), new THREE.MeshBasicMaterial({ map: tex })); s.position.set(0, 6.5, 0.02); const s2 = s.clone(); s2.rotation.y = Math.PI; s2.position.z = -0.02; g.add(s, s2);
     const chk = canvasTex(128, 16, (c) => { for (let x = 0; x < 16; x++) for (let y = 0; y < 2; y++) { c.fillStyle = (x + y) % 2 ? '#fff' : '#111'; c.fillRect(x * 8, y * 8, 8, 8); } });
     const line = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2, 1.6), new THREE.MeshBasicMaterial({ map: chk })); line.rotation.x = -Math.PI / 2; line.position.y = 0.04; g.add(line);
     g.position.set(p.x, p.y, p.z); g.rotation.y = p.h; scene.add(g);
@@ -158,6 +176,7 @@ export function createKart(ctx) {
   // ----- racers -----
   const slot = parseInt(net.id, 36) % 3;
   const car = makeCar(0xf4f4f4, { panda: true }); scene.add(car);
+  { const hl = new THREE.SpotLight(0xfff0cc, 260, 70, 0.5, 0.6, 1.6); hl.position.set(0, 0.9, 2); hl.target.position.set(0, -0.6, 22); car.add(hl, hl.target); }
   const me = { x: 0, y: 0, z: 0, h: 0, va: 0, v: 0, idx: 0, total: 0, drift: 0, dch: 0, boost: 0, item: null, stock: 0, fin: 0, slip: 0, spin: 0 };
   const ais = RIVALS.map((r, i) => {
     const m = makeCar(r.c, r); const lb = textSprite(r.n, { size: 0.55 }); lb.position.y = 2.4; m.add(lb); scene.add(m);
@@ -322,6 +341,7 @@ export function createKart(ctx) {
     camera.lookAt(me.x + fwdx * 5, me.y + 1.2, me.z + fwdz * 5);
     const fov = 70 + me.v * 0.35 + (me.boost > 0 ? 8 : 0); camera.fov = lerp(camera.fov, fov, clamp(4 * dt, 0, 1)); camera.updateProjectionMatrix();
     fx.update(dt, camera);
+    flies(dt, camera.position.x, camera.position.z);
 
     // HUD
     const peers = net.peersIn('kart');
@@ -344,5 +364,5 @@ export function createKart(ctx) {
     if (!done) net.state = { ...net.state, st: 'kart', n: ctx.name, j: joinClock, p: [r2(me.x), r2(me.y), r2(me.z)], r: r2(me.h + me.slip), pr: Math.round(me.total), fin: me.fin ? 1 : 0, kp: ph === 'count' || (ph === 'race') ? 'go' : ph, el: Math.round(now - t0) };
   }
 
-  return { scene, camera, update, me, lapLen: N, dispose() { offs.forEach((f) => f()); eng.stop(); music(null); } };
+  return { scene, camera, update, me, lapLen: N, look: { bloom: [0.4, 0.55, 0.95], exposure: 1.15, vignette: 1.0, sat: 1.25, shadowRange: 60 }, dispose() { offs.forEach((f) => f()); eng.stop(); music(null); } };
 }

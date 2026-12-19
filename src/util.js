@@ -42,32 +42,46 @@ export function emojiSprite(e, size = 1) {
   return s;
 }
 
-export function box(w, h, d, color, { x = 0, y = 0, z = 0, emissive = 0, map = null } = {}) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color, emissive, map }));
+export function box(w, h, d, color, { x = 0, y = 0, z = 0, emissive = 0, map = null, normalMap = null, roughness = 0.82, metalness = 0.02, glow = 2.2 } = {}) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color, emissive, emissiveIntensity: emissive ? glow : 1, map, normalMap, roughness, metalness }));
   m.position.set(x, y, z);
   return m;
 }
 
-// Blocky humanoid. Faces +Z. Returns group with animatable limbs in userData.
+// Stylised humanoid built from capsules. Faces +Z. Returns group with animatable limbs in userData.
 export function makeDude({ skin = 0xe8b890, shirt = 0x3366cc, pants = 0x222233, hair = 0x221100, hat = null, tie = null, scale = 1, face = null } = {}) {
   const g = new THREE.Group();
-  const torso = box(0.62, 0.72, 0.34, shirt, { y: 1.06 });
-  const head = box(0.42, 0.42, 0.42, skin, { y: 1.66 });
-  const hairM = box(0.46, 0.14, 0.46, hair, { y: 1.9 });
-  const eyeL = box(0.07, 0.07, 0.02, 0x111111, { x: -0.1, y: 1.7, z: 0.215 });
-  const eyeR = box(0.07, 0.07, 0.02, 0x111111, { x: 0.1, y: 1.7, z: 0.215 });
-  g.add(torso, head, hairM, eyeL, eyeR);
-  if (tie) g.add(box(0.1, 0.5, 0.02, tie, { y: 1.12, z: 0.18 }));
-  if (hat) { const h = box(0.5, 0.2, 0.5, hat, { y: 2.02 }); g.add(h); }
+  const M = (color, r = 0.7, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: r, metalness: 0.02, ...extra });
+  const mesh = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return m; };
+  const skinM = M(skin, 0.6), shirtM = M(shirt, 0.8), pantsM = M(pants, 0.85), hairM = M(hair, 0.9), shoeM = M(0x141418, 0.5);
+  const torso = mesh(new THREE.CapsuleGeometry(0.25, 0.3, 6, 16), shirtM, 0, 1.1, 0); torso.scale.set(1.22, 1, 0.78);
+  const hips = mesh(new THREE.SphereGeometry(0.27, 14, 10), pantsM, 0, 0.8, 0); hips.scale.set(1.12, 0.7, 0.78);
+  const neck = mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.12, 10), skinM, 0, 1.46, 0);
+  const head = mesh(new THREE.SphereGeometry(0.235, 20, 16), skinM, 0, 1.68, 0); head.scale.set(0.95, 1.05, 1);
+  const hairT = mesh(new THREE.SphereGeometry(0.25, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.52), hairM, 0, 1.7, -0.02); hairT.scale.set(0.98, 1.05, 1.04);
+  g.add(torso, hips, neck, head, hairT);
+  const eyeW = M(0xffffff, 0.3), eyeB = M(0x101014, 0.3);
+  for (const sx of [-1, 1]) {
+    g.add(mesh(new THREE.SphereGeometry(0.042, 10, 8), eyeW, sx * 0.085, 1.71, 0.2), mesh(new THREE.SphereGeometry(0.024, 8, 6), eyeB, sx * 0.085, 1.71, 0.236));
+    g.add(mesh(new THREE.BoxGeometry(0.08, 0.018, 0.02), hairM, sx * 0.085, 1.775, 0.215));
+  }
+  g.add(mesh(new THREE.SphereGeometry(0.03, 8, 6), skinM, 0, 1.655, 0.235));
+  if (tie) g.add(mesh(new THREE.BoxGeometry(0.09, 0.46, 0.02), M(tie, 0.5), 0, 1.14, 0.2), mesh(new THREE.BoxGeometry(0.3, 0.1, 0.03), M(0xf4f4f4), 0, 1.4, 0.17));
+  if (hat) {
+    const hm = M(hat, 0.8);
+    g.add(mesh(new THREE.CylinderGeometry(0.22, 0.255, 0.2, 18), hm, 0, 1.92, 0), mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.03, 20), hm, 0, 1.83, 0));
+  }
   if (face) { const f = emojiSprite(face, 0.5); f.position.set(0, 1.66, 0.3); g.add(f); }
-  const limb = (x, y, color, w, len) => {
+  const limb = (x, y, mat, r, len, endMat, foot) => {
     const p = new THREE.Group(); p.position.set(x, y, 0);
-    p.add(box(w, len, w, color, { y: -len / 2 }));
+    p.add(mesh(new THREE.CapsuleGeometry(r, len - r * 2, 4, 10), mat, 0, -len / 2, 0));
+    if (foot) p.add(mesh(new THREE.BoxGeometry(r * 2.2, 0.12, r * 3.6), endMat, 0, -len + 0.04, r * 0.9));
+    else p.add(mesh(new THREE.SphereGeometry(r * 1.05, 10, 8), endMat, 0, -len + 0.02, 0));
     g.add(p); return p;
   };
-  const armL = limb(-0.42, 1.38, shirt, 0.2, 0.66), armR = limb(0.42, 1.38, shirt, 0.2, 0.66);
-  const legL = limb(-0.16, 0.7, pants, 0.25, 0.7), legR = limb(0.16, 0.7, pants, 0.25, 0.7);
-  g.userData = { armL, armR, legL, legR, t: Math.random() * 9 };
+  const armL = limb(-0.39, 1.36, shirtM, 0.085, 0.66, skinM), armR = limb(0.39, 1.36, shirtM, 0.085, 0.66, skinM);
+  const legL = limb(-0.15, 0.74, pantsM, 0.11, 0.72, shoeM, true), legR = limb(0.15, 0.74, pantsM, 0.11, 0.72, shoeM, true);
+  g.userData = { armL, armR, legL, legR, torso, t: Math.random() * 9 };
   g.scale.setScalar(scale);
   return g;
 }
@@ -77,6 +91,7 @@ export function animDude(g, dt, moving, action = 0) {
   const s = moving ? Math.sin(u.t) * 0.7 : 0;
   u.legL.rotation.x = s; u.legR.rotation.x = -s;
   u.armL.rotation.x = -s * 0.8; u.armR.rotation.x = action ? -1.5 : s * 0.8;
+  if (u.torso) u.torso.position.y = 1.1 + (moving ? Math.abs(Math.sin(u.t)) * 0.03 : Math.sin(u.t) * 0.008);
 }
 
 // World collision: axis-aligned boxes {x0,x1,z0,z1,h}. Push circle out of boxes.
@@ -126,6 +141,9 @@ export function wall(scene, boxes, x, z, w, d, h, color, opts = {}) {
   return m;
 }
 
+// Over-bright colour so the bloom pass picks it up.
+export const hdr = (c, k = 2.5) => new THREE.Color(c).multiplyScalar(k);
+
 // Short-lived visual effects.
 export class FX {
   constructor(scene) { this.scene = scene; this.list = []; }
@@ -136,7 +154,7 @@ export class FX {
     this.add(s, 0.9, (o, k, dt) => { o.position.y += dt * 1.6; o.material.opacity = k; });
   }
   burst(x, y, z, color, n = 8, speed = 5, size = 0.14) {
-    const geo = new THREE.BoxGeometry(size, size, size), mat = new THREE.MeshBasicMaterial({ color });
+    const geo = new THREE.BoxGeometry(size, size, size), mat = new THREE.MeshBasicMaterial({ color: hdr(color, 2.4) });
     for (let i = 0; i < n; i++) {
       const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z);
       const v = new THREE.Vector3(rand(-1, 1), rand(0.2, 1.4), rand(-1, 1)).multiplyScalar(speed);
@@ -145,12 +163,12 @@ export class FX {
   }
   beam(a, b, color, life = 0.08, width = 0.04) {
     const d = new THREE.Vector3().subVectors(b, a), len = d.length();
-    const m = new THREE.Mesh(new THREE.BoxGeometry(width, width, len), new THREE.MeshBasicMaterial({ color, transparent: true }));
+    const m = new THREE.Mesh(new THREE.BoxGeometry(width, width, len), new THREE.MeshBasicMaterial({ color: hdr(color, 3), transparent: true }));
     m.position.copy(a).addScaledVector(d, 0.5); m.lookAt(b);
     this.add(m, life, (o, k) => { o.material.opacity = k; });
   }
   ring(x, z, r, color, life, onEnd) {
-    const m = new THREE.Mesh(new THREE.RingGeometry(r * 0.92, r, 40), new THREE.MeshBasicMaterial({ color, transparent: true, side: THREE.DoubleSide }));
+    const m = new THREE.Mesh(new THREE.RingGeometry(r * 0.92, r, 40), new THREE.MeshBasicMaterial({ color: hdr(color, 2.2), transparent: true, side: THREE.DoubleSide }));
     m.rotation.x = -Math.PI / 2; m.position.set(x, 0.06, z);
     const fill = new THREE.Mesh(new THREE.CircleGeometry(r, 40), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.25, side: THREE.DoubleSide }));
     fill.position.z = 0.01; m.add(fill);

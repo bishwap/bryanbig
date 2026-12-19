@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Net } from './net.js';
 import { Input, isTouch } from './input.js';
 import { initAudio, music, sfx } from './audio.js';
+import { Gfx } from './gfx.js';
 import { INVITE } from './invite.js';
 import { createFps } from './stages/fps.js';
 import { createWow, createDiablo } from './stages/arpg.js';
@@ -21,8 +22,8 @@ const STAGES = [
 const DEV = new URLSearchParams(location.search).has('dev');
 const $ = (s) => document.querySelector(s);
 const canvas = $('#c'), screen = $('#screen'), hud = $('#hud');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isTouch, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, isTouch ? 1.75 : 2));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+const gfx = new Gfx(renderer);
 const net = new Net();
 const input = new Input(canvas);
 if (isTouch) document.body.classList.add('touchdev');
@@ -50,7 +51,7 @@ const ui = {
 };
 
 function resize() {
-  renderer.setSize(innerWidth, innerHeight, false);
+  gfx.setSize();
   document.body.classList.toggle('portrait', innerHeight > innerWidth);
   if (stage?.camera) { stage.camera.aspect = innerWidth / innerHeight; stage.camera.updateProjectionMatrix(); }
 }
@@ -129,11 +130,12 @@ function startStage(def) {
   hud.innerHTML = ''; stageDef = def;
   document.body.classList.add('playing');
   const ctx = {
-    renderer, net, input, ui, name: store.name,
+    renderer, gfx, net, input, ui, name: store.name,
     win: () => win(def),
     quit: () => { endStage(); hub(); },
   };
   stage = def.make(ctx);
+  gfx.setStage(stage);
   const q = document.createElement('button'); q.className = 'quit'; q.textContent = '✕ Lobby'; q.onclick = ctx.quit;
   hud.appendChild(q);
   if (DEV) {
@@ -143,7 +145,7 @@ function startStage(def) {
   resize();
 }
 function endStage() {
-  stage?.dispose(); stage = null; stageDef = null;
+  stage?.dispose(); stage = null; gfx.setStage(null); stageDef = null;
   hud.innerHTML = ''; hud.className = ''; input.setButtons([]); input.lock(false);
   document.body.classList.remove('playing');
   $('#banner').classList.remove('on');
@@ -184,11 +186,11 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (stage) {
     stage.update(dt);
-    if (stage) renderer.render(stage.scene, stage.camera);
+    if (stage) gfx.render(dt);
   }
   input.endFrame();
 }
 resize(); title(); requestAnimationFrame(frame);
 
 // Debug hooks for automated testing.
-window.__bq = { net, store, input, start: (i) => startStage(STAGES[i]), get stage() { return stage; } };
+window.__bq = { gfx, net, store, input, start: (i) => startStage(STAGES[i]), get stage() { return stage; } };

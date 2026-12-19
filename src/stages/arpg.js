@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Coop } from '../coop.js';
 import { isTouch } from '../input.js';
 import { sfx, music } from '../audio.js';
+import { noiseNormal, motes } from '../gfx.js';
 import { FX, box, wall, makeDude, animDude, textSprite, emojiSprite, canvasTex, collide, rand, clamp, angLerp } from '../util.js';
 
 // Shared action-RPG engine used by Stage 2 (third-person, WoW-style) and Stage 3 (isometric, Diablo-style).
@@ -12,7 +13,7 @@ function createArpg(ctx, cfg) {
   const camera = new THREE.PerspectiveCamera(iso ? 32 : 62, innerWidth / innerHeight, 0.1, 400);
   const fx = new FX(scene);
   const boxes = [];
-  cfg.build(scene, boxes);
+  cfg.build(scene, boxes, ctx.gfx);
 
   const npcs = (cfg.npcs || []).map((n) => {
     const obj = n.make(); obj.position.set(n.x, 0, n.z); obj.rotation.y = n.r || 0; scene.add(obj);
@@ -256,6 +257,7 @@ function createArpg(ctx, cfg) {
     Object.assign(coop.me, { x: me.x, y: 0, z: me.z, r: me.r, hp: me.hp });
     coop.update(dt, { n: ctx.name });
     fx.update(dt);
+    cfg.tick?.(dt, camera.position.x, camera.position.z);
 
     // objective + beacon
     const at = phase?.at && (typeof phase.at === 'function' ? phase.at(api) : phase.at);
@@ -274,7 +276,7 @@ function createArpg(ctx, cfg) {
     if (s.ph >= cfg.phases.length && !won) { won = true; ui.banner(cfg.winText, 4000); ctx.win(); }
   }
 
-  return { scene, camera, update, dispose() { coop.dispose(); music(null); } };
+  return { scene, camera, update, look: cfg.look, dispose() { coop.dispose(); music(null); } };
 }
 
 // =====================================================================
@@ -309,22 +311,24 @@ function tree(scene, boxes, x, z, s = 1) {
 
 export function createWow(ctx) {
   return createArpg(ctx, {
-    id: 'wow', cam: 'tps', skin: 'wow', music: 'wow', className: 'Lvl 60 Boba Mage', zone: 'Tapioca Fields',
+    id: 'wow', look: { bloom: [0.22, 0.45, 1.0], exposure: 0.72, vignette: 0.75, shadowRange: 45 }, cam: 'tps', skin: 'wow', music: 'wow', className: 'Lvl 60 Boba Mage', zone: 'Tapioca Fields',
     intro: 'WORLD OF BOBACRAFT<small>Find Linus. He has a quest (and a sponsor).</small>',
     winText: 'RAID CLEARED<small>The Boba Kraken drops epic loot…</small>',
     deathText: 'YOU HAVE DIED', spawn: [0, 12], bounds: [-58, 58, -98, 30],
     loot: ['[Tapioca Pearl]', '[LTT Screwdriver]', '[Dropped RTX 5090]', '[Brown Sugar Syrup]', '[Thermal Paste]', '[Slightly Used Water Bottle]', '[Wide Straw of Power]'],
     lootColor: '#a335ee', aoeColor: 0x6b3a1a, beaconColor: 0xffe14a,
-    build(scene, boxes) {
-      scene.background = new THREE.Color(0x8fd0ff); scene.fog = new THREE.Fog(0x9fd8ff, 40, 150);
-      scene.add(new THREE.HemisphereLight(0xffffff, 0x4a7a3a, 1.6));
-      const sun = new THREE.DirectionalLight(0xfff0c8, 1.5); sun.position.set(30, 50, 20); scene.add(sun);
+    build(scene, boxes, gfx) {
+      scene.fog = new THREE.Fog(0xa9c8e0, 90, 380);
+      const sd = gfx.sky(scene, { elevation: 22, azimuth: 150, turbidity: 3, rayleigh: 1.1, envIntensity: 0.6 });
+      scene.add(new THREE.HemisphereLight(0xcfe6ff, 0x4a7a3a, 0.5));
+      const sun = new THREE.DirectionalLight(0xffd9a0, 3.2); sun.position.copy(sd).multiplyScalar(80); scene.add(sun);
+      this.tick = motes(scene, { count: 220, range: 24, height: 6, color: 0xfff2a0, size: 0.1, rise: 0.08, drift: 0.6, opacity: 0.7 });
       const tex = canvasTex(256, 256, (g) => {
         g.fillStyle = '#4f9e48'; g.fillRect(0, 0, 256, 256);
         for (let i = 0; i < 1400; i++) { g.fillStyle = `rgba(${rand(30, 90) | 0},${rand(120, 190) | 0},${rand(30, 80) | 0},.35)`; g.fillRect(rand(0, 256), rand(0, 256), 2, rand(2, 6)); }
       });
-      tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(30, 30);
-      const ground = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), new THREE.MeshLambertMaterial({ map: tex })); ground.rotation.x = -Math.PI / 2; scene.add(ground);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(60, 60);
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshStandardMaterial({ map: tex, normalMap: (() => { const n = noiseNormal(256, 12, 4, 4); n.repeat.set(60, 60); return n; })(), roughness: 0.95 })); ground.rotation.x = -Math.PI / 2; scene.add(ground);
       const path = new THREE.Mesh(new THREE.PlaneGeometry(5, 110), new THREE.MeshLambertMaterial({ color: 0xc9a86a })); path.rotation.x = -Math.PI / 2; path.position.set(0, 0.02, -35); scene.add(path);
       let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
       for (let i = 0; i < 90; i++) {
@@ -412,22 +416,24 @@ function demonChef() {
 
 export function createDiablo(ctx) {
   return createArpg(ctx, {
-    id: 'd4', cam: 'iso', skin: 'd4', music: 'diablo', className: 'Barbarian Sous-Chef', zone: "Hell's Kitchen",
+    id: 'd4', look: { bloom: [0.45, 0.6, 0.9], exposure: 1.5, vignette: 0.9, sat: 1.2, shadowRange: 30, shadowAhead: 0 }, cam: 'iso', skin: 'd4', music: 'diablo', className: 'Barbarian Sous-Chef', zone: "Hell's Kitchen",
     intro: "DIABLO: HELL'S KITCHEN<small>\"Your time starts… now.\"</small>",
     winText: 'THE PRESSURE TEST IS OVER<small>A legendary item drops…</small>',
     deathText: 'YOU HAVE BEEN ELIMINATED', spawn: [0, 6], bounds: [-17, 17, -118, 12],
     loot: ['Legendary: Mystery Box', "Rare: Gordon's Lamb Sauce", "Unique: Colonel's Secret Recipe", 'Sacred: Immunity Pin', 'Magic: Blunt Whisk', 'Ancestral: Croquembouche', 'Rare: Burnt Apron'],
     lootColor: '#ff8a1f', aoeColor: 0xff3a00, beaconColor: 0xff3a00,
-    build(scene, boxes) {
-      scene.background = new THREE.Color(0x070304); scene.fog = new THREE.Fog(0x070304, 40, 80);
-      scene.add(new THREE.HemisphereLight(0xffb090, 0x2a0a0a, 1.15));
-      const d = new THREE.DirectionalLight(0xff8a5a, 0.9); d.position.set(-10, 30, 10); scene.add(d);
+    build(scene, boxes, gfx) {
+      scene.background = new THREE.Color(0x070304); scene.fog = new THREE.Fog(0x0a0304, 40, 90);
+      gfx.gradEnv(scene, 0x1a0806, 0x5a1a08, 0x120404, { envIntensity: 0.5, visible: false });
+      scene.add(new THREE.HemisphereLight(0xffb090, 0x3a1410, 1.0));
+      const d = new THREE.DirectionalLight(0xffb48a, 2.2); d.position.set(-14, 30, 12); scene.add(d);
+      this.tick = motes(scene, { count: 260, range: 22, height: 7, color: 0xff7a20, size: 0.14, rise: 0.9, drift: 0.8, opacity: 0.9 });
       const tex = canvasTex(128, 128, (g) => {
         for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) { g.fillStyle = (x + y) % 2 ? '#3a3236' : '#241d20'; g.fillRect(x * 64, y * 64, 64, 64); }
         for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(120,10,10,${rand(0.05, 0.2)})`; g.fillRect(rand(0, 128), rand(0, 128), rand(2, 12), rand(2, 12)); }
       });
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(9, 34);
-      const ground = new THREE.Mesh(new THREE.PlaneGeometry(36, 136), new THREE.MeshLambertMaterial({ map: tex })); ground.rotation.x = -Math.PI / 2; ground.position.z = -53; scene.add(ground);
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(36, 136), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.42, metalness: 0.1, normalMap: (() => { const n = noiseNormal(256, 6, 0.35, 2); n.repeat.set(9, 34); return n; })() })); ground.rotation.x = -Math.PI / 2; ground.position.z = -53; scene.add(ground);
       const WC = 0x2a2226;
       wall(scene, boxes, -18.5, -53, 1, 136, 5, WC); wall(scene, boxes, 18.5, -53, 1, 136, 5, WC); wall(scene, boxes, 0, 13.5, 38, 1, 5, WC); wall(scene, boxes, 0, -119.5, 38, 1, 5, WC);
       for (const z of [-30, -74]) { wall(scene, boxes, -11, z, 14, 1.4, 5, WC); wall(scene, boxes, 11, z, 14, 1.4, 5, WC); }

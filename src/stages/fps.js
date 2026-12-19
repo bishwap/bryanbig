@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { Coop } from '../coop.js';
 import { isTouch } from '../input.js';
 import { sfx, music } from '../audio.js';
-import { FX, box, wall, makeDude, animDude, textSprite, canvasTex, collide, rayBoxes, raySphere, rand, clamp } from '../util.js';
+import { noiseNormal, canvasNormal, motes, glowTex } from '../gfx.js';
+import { FX, hdr, box, wall, makeDude, animDude, textSprite, canvasTex, collide, rayBoxes, raySphere, rand, clamp } from '../util.js';
 
 const WAVES = [6, 8, 10];
 const SPAWNS = [[-24, -24], [24, -24], [-26, -6], [26, -6], [0, -22], [-12, -26], [12, -26]];
@@ -13,11 +14,13 @@ export function createFps(ctx) {
   const { net, input, ui } = ctx;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9fd3f5);
-  scene.fog = new THREE.Fog(0xf2d9a8, 30, 95);
+  scene.fog = new THREE.Fog(0xd9c7a6, 70, 300);
   const camera = new THREE.PerspectiveCamera(74, innerWidth / innerHeight, 0.05, 200);
   camera.rotation.order = 'YXZ'; scene.add(camera);
-  scene.add(new THREE.HemisphereLight(0xfff4d8, 0x8a6a40, 1.5));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(20, 40, 10); scene.add(sun);
+  const sunDir = ctx.gfx.sky(scene, { elevation: 27, azimuth: 205, turbidity: 6, rayleigh: 1.3, envIntensity: 0.55 });
+  scene.add(new THREE.HemisphereLight(0xcfe4ff, 0xb08a50, 0.55));
+  const sun = new THREE.DirectionalLight(0xffe2b8, 3.4); sun.position.copy(sunDir).multiplyScalar(80); scene.add(sun);
+  const dust = motes(scene, { count: 260, range: 26, height: 7, color: 0xffe6b0, size: 0.07, rise: 0.05, drift: 0.5, opacity: 0.5 });
   const fx = new FX(scene);
   const boxes = [];
 
@@ -27,13 +30,37 @@ export function createFps(ctx) {
     for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${rand(90, 160) | 0},${rand(70, 110) | 0},40,${rand(0.05, 0.2)})`; g.fillRect(rand(0, 256), rand(0, 256), rand(1, 5), rand(1, 5)); }
   });
   sandTex.wrapS = sandTex.wrapT = THREE.RepeatWrapping; sandTex.repeat.set(16, 16);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(70, 70), new THREE.MeshLambertMaterial({ map: sandTex }));
+  const sandN = noiseNormal(256, 10, 3.5, 4); sandN.repeat.set(14, 14);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(70, 70), new THREE.MeshStandardMaterial({ map: sandTex, normalMap: sandN, roughness: 0.95 }));
+  const outN = noiseNormal(256, 6, 5, 4); outN.repeat.set(40, 40);
+  const outer = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshStandardMaterial({ color: 0xcfae72, normalMap: outN, roughness: 1 })); outer.rotation.x = -Math.PI / 2; outer.position.y = -0.05; scene.add(outer);
   ground.rotation.x = -Math.PI / 2; scene.add(ground);
   const brick = canvasTex(128, 128, (g) => {
     g.fillStyle = '#c9a66b'; g.fillRect(0, 0, 128, 128); g.strokeStyle = '#a8854f'; g.lineWidth = 2;
     for (let y = 0; y < 128; y += 16) { g.beginPath(); g.moveTo(0, y); g.lineTo(128, y); g.stroke(); for (let x = (y / 16) % 2 ? 0 : 16; x < 128; x += 32) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 16); g.stroke(); } }
   });
-  const W = (x, z, w, d, h, color = 0xffffff, map = brick) => wall(scene, boxes, x, z, w, d, h, color, { map });
+  brick.wrapS = brick.wrapT = THREE.RepeatWrapping;
+  const brickN = canvasNormal(128, (g) => {
+    g.fillStyle = '#bbb'; g.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '0,0,0'},.12)`; g.fillRect(rand(0, 128), rand(0, 128), rand(1, 4), rand(1, 4)); }
+    g.strokeStyle = '#000'; g.lineWidth = 3;
+    for (let y = 0; y < 128; y += 16) { g.beginPath(); g.moveTo(0, y); g.lineTo(128, y); g.stroke(); for (let x = (y / 16) % 2 ? 0 : 16; x < 128; x += 32) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 16); g.stroke(); } }
+  }, 4);
+  const tile = (t, u, v) => { const c = t.clone(); c.repeat.set(u, v); c.needsUpdate = true; return c; };
+  const W = (x, z, w, d, h, color = 0xffffff, map = brick) => {
+    if (map !== brick) return wall(scene, boxes, x, z, w, d, h, color, { map, roughness: map ? 0.6 : 0.75 });
+    const u = Math.max(1, Math.round(Math.max(w, d) / 3.2)), v = Math.max(1, Math.round(h / 3.2));
+    return wall(scene, boxes, x, z, w, d, h, color, { map: tile(brick, u, v), normalMap: tile(brickN, u, v), roughness: 0.9 });
+  };
+  // skyline beyond the walls
+  for (const [x, z, w, h] of [[-46, -38, 14, 15], [-52, 8, 12, 11], [44, -30, 16, 18], [50, 20, 12, 12], [8, -50, 18, 13], [-20, -52, 12, 20], [30, 48, 14, 10], [-34, 46, 16, 14]]) {
+    const b = box(w, h, w, 0xd8b98a, { x, y: h / 2, z, map: tile(brick, 4, 4), normalMap: tile(brickN, 4, 4), roughness: 0.9 }); scene.add(b);
+    scene.add(box(w * 0.5, 3, w * 0.5, 0xc9a66b, { x: x + 1, y: h + 1.5, z, roughness: 0.9 }));
+  }
+  for (const [x, z] of [[-36, -10], [37, 6], [-10, 38], [16, -38], [38, -18], [-38, 26]]) {
+    const hgt = rand(8, 11), tr = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, hgt, 8), new THREE.MeshStandardMaterial({ color: 0x8a6a42, roughness: 1 })); tr.position.set(x, hgt / 2, z); tr.rotation.z = rand(-0.08, 0.08); scene.add(tr);
+    for (let i = 0; i < 9; i++) { const lf = new THREE.Mesh(new THREE.ConeGeometry(0.5, 4.2, 4), new THREE.MeshStandardMaterial({ color: 0x3f7a35, roughness: 0.8, flatShading: true })); lf.scale.z = 0.25; lf.position.set(x, hgt, z); lf.rotation.set(0, (i / 9) * 6.28, 1.95, 'YXZ'); lf.translateY(2); scene.add(lf); }
+  }
   W(0, -31, 64, 2, 7); W(0, 31, 64, 2, 7); W(-31, 0, 2, 64, 7); W(31, 0, 2, 64, 7);
   // mid structures
   W(-11, 2, 10, 2, 4.5); W(11, 2, 10, 2, 4.5); W(-15, 9, 2, 12, 4.5); W(15, 9, 2, 12, 4.5);
@@ -61,7 +88,7 @@ export function createFps(ctx) {
     W(x, z, 0.5, 1.1, 2.2, 0xf8f8f8, null); scene.add(box(0.52, 0.5, 0.6, 0xe82127, { x, y: 1.7, z }));
   }
   const shape = new THREE.Shape([[-2.8, 0.4], [-2.8, 1.25], [-0.5, 2.0], [2.8, 1.3], [2.8, 0.4]].map(([x, y]) => new THREE.Vector2(x, y)));
-  const truck = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 2.1, bevelEnabled: false }), new THREE.MeshStandardMaterial({ color: 0xb8bcc2, metalness: 0.8, roughness: 0.35 }));
+  const truck = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 2.1, bevelEnabled: false }), new THREE.MeshStandardMaterial({ color: 0xc4c8ce, metalness: 1, roughness: 0.22 }));
   truck.position.set(-22, 0, 15); scene.add(truck);
   for (const [wx, wz] of [[-1.8, -0.05], [1.8, -0.05], [-1.8, 2.15], [1.8, 2.15]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.3, 12), new THREE.MeshLambertMaterial({ color: 0x111111 })); w.rotation.x = Math.PI / 2; w.position.set(-22 + wx, 0.5, 15 + wz); scene.add(w); }
   boxes.push({ x0: -24.8, x1: -19.2, z0: 15, z1: 17.1, h: 1.9 });
@@ -78,9 +105,28 @@ export function createFps(ctx) {
 
   // ----- viewmodel -----
   const gun = new THREE.Group();
-  gun.add(box(0.07, 0.1, 0.62, 0x22252b, { z: -0.1 }), box(0.06, 0.18, 0.1, 0x3a2a1a, { y: -0.12, z: 0.1 }), box(0.05, 0.2, 0.08, 0x22252b, { y: -0.14, z: -0.12 }), box(0.03, 0.03, 0.3, 0x111111, { y: 0.02, z: -0.5 }));
-  const flash = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.3), new THREE.MeshBasicMaterial({ color: 0xffd060, transparent: true, opacity: 0 }));
-  flash.position.set(0, 0.02, -0.7); gun.add(flash);
+  {
+    const steel = { roughness: 0.35, metalness: 0.9 }, wood = { roughness: 0.55, metalness: 0.05 };
+    const cyl = (r, l, c, o, x, y, z) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 14), new THREE.MeshStandardMaterial({ color: c, ...o })); m.rotation.x = Math.PI / 2; m.position.set(x, y, z); return m; };
+    gun.add(box(0.062, 0.085, 0.42, 0x1c1f24, { z: -0.02, ...steel }), box(0.05, 0.03, 0.36, 0x2a2e35, { y: 0.055, z: -0.04, ...steel }),
+      box(0.058, 0.075, 0.26, 0x6b3f1c, { y: -0.005, z: -0.34, ...wood }), cyl(0.014, 0.42, 0x14161a, steel, 0, 0.012, -0.62), cyl(0.011, 0.3, 0x14161a, steel, 0, 0.05, -0.4),
+      cyl(0.021, 0.07, 0x101114, steel, 0, 0.012, -0.84), box(0.012, 0.05, 0.012, 0x14161a, { y: 0.05, z: -0.76, ...steel }), box(0.03, 0.03, 0.02, 0x14161a, { y: 0.085, z: 0.02, ...steel }),
+      box(0.056, 0.1, 0.3, 0x6b3f1c, { y: -0.035, z: 0.33, ...wood }), box(0.05, 0.15, 0.07, 0x5a3416, { y: -0.11, z: 0.12, ...wood }));
+    const grip = gun.children[gun.children.length - 1]; grip.rotation.x = -0.3;
+    const stock = gun.children[gun.children.length - 2]; stock.rotation.x = 0.1;
+    const mag = box(0.045, 0.22, 0.085, 0x23262c, { y: -0.14, z: -0.1, ...steel }); mag.rotation.x = 0.35; gun.add(mag);
+    // hands
+    const skin = new THREE.MeshStandardMaterial({ color: 0xe8b890, roughness: 0.6 }), sleeve = new THREE.MeshStandardMaterial({ color: 0x2f4a36, roughness: 0.9 });
+    const h1 = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 10), skin); h1.position.set(0, -0.1, 0.12); h1.scale.set(1, 1.1, 1.2);
+    const a1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.036, 0.4, 4, 10), sleeve); a1.position.set(0.05, -0.22, 0.36); a1.rotation.set(1.2, 0, -0.2);
+    const h2 = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 10), skin); h2.position.set(-0.01, -0.05, -0.34); h2.scale.set(1.1, 0.9, 1.3);
+    const a2 = new THREE.Mesh(new THREE.CapsuleGeometry(0.034, 0.5, 4, 10), sleeve); a2.position.set(-0.13, -0.2, -0.14); a2.rotation.set(1.2, 0, 0.6);
+    gun.add(h1, a1, h2, a2);
+    gun.traverse((o) => { o.userData.noShadow = 1; });
+  }
+  const flash = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.3), new THREE.MeshBasicMaterial({ color: hdr(0xffc050, 6), map: glowTex(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+  flash.position.set(0, 0.012, -0.92); flash.scale.setScalar(1.6);
+  const flashL = new THREE.PointLight(0xffb040, 0, 14); flashL.position.set(0, 0.05, -1); gun.add(flashL); gun.add(flash);
   gun.scale.setScalar(0.6); camera.add(gun);
 
   // ----- HUD -----
@@ -276,9 +322,10 @@ export function createFps(ctx) {
     pitchKick *= 0.8; recoil = Math.max(0, recoil - dt * 9);
     camera.position.set(me.x, me.y + 1.6 + Math.sin(bobT) * 0.035 - (me.dead > 0 ? 1.2 : 0), me.z);
     camera.rotation.set(me.pitch + pitchKick, me.yaw, 0);
-    gun.position.set(0.2 + Math.cos(bobT * 0.5) * 0.006, -0.19 + Math.sin(bobT) * 0.006 - (me.reload > 0 ? 0.14 : 0), -0.42 + recoil * 0.04);
+    gun.position.set(0.17 + Math.cos(bobT * 0.5) * 0.006, -0.17 + Math.sin(bobT) * 0.006 - (me.reload > 0 ? 0.14 : 0), -0.42 + recoil * 0.04);
     gun.rotation.x = recoil * 0.06 - (me.reload > 0 ? 0.6 : 0);
-    flash.material.opacity = Math.max(0, flash.material.opacity - dt * 14);
+    flash.material.opacity = Math.max(0, flash.material.opacity - dt * 14); flashL.intensity = flash.material.opacity * 30;
+    dust(dt, me.x, me.z);
 
     // shared state → HUD
     Object.assign(coop.me, { x: me.x, y: me.y, z: me.z, r: me.yaw + Math.PI, hp: me.hp });
@@ -307,5 +354,5 @@ export function createFps(ctx) {
     }
   }
 
-  return { scene, camera, update, dispose() { coop.dispose(); music(null); } };
+  return { scene, camera, update, look: { bloom: [0.18, 0.4, 1.05], exposure: 0.7, vignette: 0.8, shadowRange: 42, shadowAhead: 18 }, dispose() { coop.dispose(); music(null); } };
 }
