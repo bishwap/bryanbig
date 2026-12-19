@@ -172,3 +172,5 @@ button{font:inherit;color:inherit;cursor:pointer}
 .rpg .cpick button{display:grid;grid-template-columns:44px 1fr;column-gap:10px;width:100%;margin:6px 0;padding:9px 10px;text-align:left;background:#2a1f0c;border:1px solid #b8962e88;border-radius:7px;color:#fff;cursor:pointer}
 .rpg .cpick button span{grid-row:1/3;font-size:30px;align-self:center}.rpg .cpick button b{color:#ffd54a;font-size:15px}.rpg .cpick button small{font-size:12px;opacity:.85}
 .rpg .mpb i{background:linear-gradient(#7fe8ff,#18a0d8)!important}
+.touchdev .rpg .dialog{bottom:auto;top:calc(64px + env(safe-area-inset-top));font-size:12.5px;padding:8px 10px;line-height:1.35}
+@media (max-height:500px){.touchdev .rpg .dialog{width:min(520px,62vw)}.rpg .cpick{width:min(460px,60vw);padding:6px 10px}.rpg .cpick button{margin:3px 0;padding:5px 8px}.rpg .cpick h3{margin:0 0 4px;font-size:15px}}

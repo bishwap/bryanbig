@@ -57,10 +57,11 @@ function createArpg(ctx, cfg) {
   }
   if (cfg.classes) $('cpick').querySelectorAll('button').forEach((b) => { b.onclick = () => pickClass(+b.dataset.i); });
   let zoneName = cfg.zone, unlocked = -1;
+  const seenZones = new Set([cfg.zone]);
   let clockT = 0;
   let won = false, lastPh = -1, dialogT = 0, rollT = 0, rollItem = null, myRoll = null, manaWarn = 0, chatT = 4;
   const rolls = [], drops = [], qText = [];
-  const AFFIX = ['Molten', 'Vampiric', 'Overcooked', 'Michelin-Starred'];
+  const AFFIX = cfg.affix || ['Molten', 'Vampiric', 'Overcooked', 'Michelin-Starred'];
   const RAR = [{ n: 'Magic', c: '#6a8cff', h: 0x4a6cff, b: 0.03 }, { n: 'Rare', c: '#ffe14a', h: 0xffd020, b: 0.06 }, { n: 'Legendary', c: '#ff8a1f', h: 0xff7a10, b: 0.15 }];
   const isElite = (e) => d4 && !cfg.kinds[e.k].boss && e.mhp > cfg.kinds[e.k].hp * 2;
   const chat = (html) => { if (!wow) return; const c = $('chat'); const d = document.createElement('div'); d.innerHTML = html; c.appendChild(d); while (c.children.length > 6) c.firstChild.remove(); };
@@ -137,6 +138,7 @@ function createArpg(ctx, cfg) {
     coop,
     get sh() { return coop.shared; },
     get kills() { return coop.shared.k - (coop.shared.k0 || 0); },
+    clear(k) { for (const e of [...coop.ents.values()]) if (e.k === k) { if (e.obj) scene.remove(e.obj); coop.ents.delete(e.id); } },
     spawn(k, x, z) {
       const kd = cfg.kinds[k];
       const hp = kd.boss ? Math.round(kd.hp * (1 + 0.6 * (coop.players().length - 1))) : d4 && Math.random() < 0.14 ? kd.hp * 3 : kd.hp;
@@ -170,6 +172,7 @@ function createArpg(ctx, cfg) {
     });
   });
   coop.on('pfx', (m) => {
+    if (m.k === 'mend') { fx.text(m.t, m.a[0], 3, m.a[1], '#8aff8a', 0.4); fx.ring(m.a[0], m.a[1], 6, 0x55ff88); return; }
     if (m.f === net.id) return;
     if (m.k === 'bolt') fx.beam(new THREE.Vector3(m.a[0], 1.3, m.a[1]), new THREE.Vector3(m.b[0], 1, m.b[1]), m.c, 0.15, 0.12);
     if (m.k === 'nova') fx.ring(m.a[0], m.a[1], m.r, m.c, 0.35);
@@ -212,6 +215,10 @@ function createArpg(ctx, cfg) {
         if (od < min && od > 0.001) { e.x += (ox / od) * (min - od) * 0.5; e.z += (oz / od) * (min - od) * 0.5; }
       }
       collide(e, kd.radius || 0.6, boxes);
+      if (kd.mend) {
+        e.mT = (e.mT ?? kd.mend.every) - dt;
+        if (e.mT <= 0) { e.mT = kd.mend.every; let n = 0; for (const o of list) if (o !== e && o.hp < o.mhp && Math.hypot(o.x - e.x, o.z - e.z) < kd.mend.r) { o.hp = Math.min(o.mhp, o.hp + kd.mend.amt); n++; } if (n) coop.emit('pfx', { k: 'mend', a: [e.x, e.z], t: kd.mend.say }); }
+      }
       if (kd.aoe) {
         e.aoeT -= dt;
         if (e.aoeT <= 0) {
@@ -292,6 +299,7 @@ function createArpg(ctx, cfg) {
       if (me.dead <= 0) { const rs = cfg.respawn?.(s.ph) || cfg.spawn; me.hp = 100; me.x = rs[0]; me.z = rs[1]; $('dead').style.display = 'none'; }
     } else {
       const frozen = cfg.classes && !me.cls;
+      if (frozen && document.pointerLockElement) document.exitPointerLock();
       if (frozen) for (let i = 0; i < cfg.classes.length; i++) if (input.hit('w' + (i + 1))) pickClass(i);
       const m = frozen ? { x: 0, y: 0 } : input.move;
       if (cfg.mount && !frozen && input.hit('mount')) { if (s.ph < cfg.mount.ph) ui.toast('🔒 You have no mount yet'); else if (me.lastHurt < 3) ui.toast('Cannot mount in combat'); else { me.mt = !me.mt; sfx.boost(); } }
@@ -325,7 +333,7 @@ function createArpg(ctx, cfg) {
       n.m.rotation.y += dt * 2; n.m.position.y = 0.2 + Math.sin(clockT * 2 + n.x) * 0.15;
       if (me.dead <= 0 && me.mana < 100 && Math.hypot(n.x - me.x, n.z - me.z) < 1.8) { n.off = 25; n.m.visible = false; me.mana = Math.min(100, me.mana + 35); sfx.pickup(); fx.text(`+35 ${MN}`, me.x, 2.8, me.z, '#7fe8ff', 0.45); }
     }
-    if (cfg.zoneAt) { const z = cfg.zoneAt(me.z); if (z !== zoneName) { zoneName = z; ui.banner(`${z}<small>New zone discovered</small>`, 2200); sfx.quest(); gainXp(40); } }
+    if (cfg.zoneAt) { const z = cfg.zoneAt(me.z); if (z !== zoneName) { zoneName = z; if (!seenZones.has(z)) { seenZones.add(z); ui.banner(`${z}<small>New zone discovered</small>`, 2200); sfx.quest(); gainXp(40); } } }
     for (let i = 0; i < cfg.abilities.length; i++) { const a = cfg.abilities[i]; if (a.unlock && a.unlock <= s.ph && unlocked < a.unlock && lastPh >= 0 && lastPh < a.unlock) { ui.toast(`<b>New spell learned:</b> ${a.icon} ${a.name}`); sfx.win(); } }
     unlocked = s.ph;
     if (me.casting) {
@@ -342,7 +350,7 @@ function createArpg(ctx, cfg) {
       if (dr.kind !== 'item' && dd < 5 && dd > 0.1) { dr.x += ((me.x - dr.x) / dd) * 9 * dt; dr.z += ((me.z - dr.z) / dd) * 9 * dt; dr.g.position.set(dr.x, 0, dr.z); }
       if (dd < 1.3 && me.dead <= 0 && dr.t > 0.3) {
         if (dr.kind === 'gold') { const n = 20 + ((Math.random() * 60) | 0); me.gold += n; fx.text(`+${n} gold`, me.x, 2.4, me.z, '#ffd54a', 0.38); sfx.pickup(); }
-        else if (dr.kind === 'orb') { me.hp = Math.min(100, me.hp + 30); fx.text('+30', me.x, 2.4, me.z, '#ff6a6a', 0.45); sfx.heal(); }
+        else if (dr.kind === 'orb') { me.hp = Math.min(100, me.hp + 30); fx.text(cfg.orbText || '+30', me.x, 2.4, me.z, '#ff6a6a', 0.45); sfx.heal(); }
         else { const R = RAR[dr.rar]; me.bonus += R.b; sfx.quest(); ui.toast(`Equipped <b style="color:${R.c}">${R.n}: ${dr.name}</b> (+${Math.round(R.b * 100)}% damage)`); fx.burst(me.x, 1, me.z, R.h, 16, 5, 0.14); }
         scene.remove(dr.g); drops.splice(i, 1);
       } else if (dr.t > 60) { scene.remove(dr.g); drops.splice(i, 1); }
@@ -621,7 +629,7 @@ export function createWow(ctx) {
         tick: (a) => { if (a.sh.ph === 1 && a.count('slime') < 5) a.pack('slime', 3, 0, -32, 18); },
         done: (a) => a.kills >= 8 },
       { text: () => '❓ Return to Linus', at: [3.5, -4], banner: 'VIALS RECOVERED<small>Return to Linus</small>', talk: { npc: 0, say: 'Barely expired, nice. The Sugar Gate is open and I taught you <i>Thermal Paste Nova</i>. Head north to the Great Wall and find Elon. He sells mounts. Allegedly.' } },
-      { text: () => '❗ Travel north through the Sugar Gate and find Elon', at: [-5, -72], banner: 'THE SUGAR GATE IS OPEN<small>New spell: Thermal Paste Nova. Follow the road north.</small>', talk: { npc: 1, say: 'Walking to China? Not very first-principles. Take a Cybertruck: <i>press M to mount</i>. Full self-driving next year. The pass is held by Terracotta Warriors and their boss, <i>General Tso</i>. Clear them and the Great Wall opens.' } },
+      { text: () => '❗ Travel north through the Sugar Gate and find Elon', at: [-5, -72], banner: 'THE SUGAR GATE IS OPEN<small>New spell: Thermal Paste Nova. Follow the road north.</small>', enter: (a) => a.clear('slime'), talk: { npc: 1, say: 'Walking to China? Not very first-principles. Take a Cybertruck: <i>press M to mount</i>. Full self-driving next year. The pass is held by Terracotta Warriors and their boss, <i>General Tso</i>. Clear them and the Great Wall opens.' } },
       { text: (a) => `Terracotta Warriors: ${Math.min(8, a.kills)}/8 · ${a.count('tso') ? 'Defeat General Tso' : '✓ General Tso'}`, at: (a) => (a.kills >= 8 ? [0, -146] : [0, -112]), banner: 'MOUNT UNLOCKED: CYBERTRUCK<small>Press M to ride. Clear the pass and defeat General Tso.</small>',
         enter: (a) => { a.pack('terra', 10, 0, -112, 15); a.spawn('tso', 0, -146); a.sh.ts = 1; },
         done: (a) => a.sh.ts && a.kills >= 8 && a.count('tso') === 0 },
@@ -644,87 +652,155 @@ function chicken() {
     box(0.08, 0.5, 0.08, 0xffaa00, { x: -0.2, y: 0.25 }), box(0.08, 0.5, 0.08, 0xffaa00, { x: 0.2, y: 0.25 }));
   return g;
 }
-function souffle() {
-  const g = new THREE.Group();
-  const r = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.6, 0.8, 14), new THREE.MeshLambertMaterial({ color: 0xf4f4f4 })); r.position.y = 0.5;
-  const top = new THREE.Mesh(new THREE.SphereGeometry(0.72, 12, 8), new THREE.MeshLambertMaterial({ color: 0x2a1608, flatShading: true })); top.position.y = 1.05; top.scale.y = 0.8;
-  g.add(r, top, box(0.14, 0.1, 0.05, 0xff4400, { x: -0.22, y: 1.15, z: 0.62, emissive: 0xff4400 }), box(0.14, 0.1, 0.05, 0xff4400, { x: 0.22, y: 1.15, z: 0.62, emissive: 0xff4400 }));
+function zombie(o = {}) {
+  const g = makeDude({ skin: o.skin ?? 0x8fae7a, shirt: o.shirt ?? 0xdfe4ea, pants: o.pants ?? 0x2a2e3a, hair: o.hair ?? 0x2a2218, tie: o.tie ?? 0x1c3a8a, scale: o.scale ?? 1 });
+  g.userData.armL.rotation.x = -1.35; g.userData.armR.rotation.x = -1.2;
+  g.add(box(0.07, 0.05, 0.03, 0xfff27a, { x: -0.085, y: 1.71, z: 0.24, emissive: 0xfff27a }), box(0.07, 0.05, 0.03, 0xfff27a, { x: 0.085, y: 1.71, z: 0.24, emissive: 0xfff27a }));
+  g.add(box(0.12, 0.16, 0.02, 0xffffff, { y: 1.02, z: 0.22, x: 0.12 }));
   return g;
 }
-function demonChef() {
-  const g = makeDude({ skin: 0xb81a1a, shirt: 0xf4f4f4, pants: 0x1a1a1a, hair: 0xb81a1a });
-  const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.24, 0.6, 10), new THREE.MeshLambertMaterial({ color: 0xffffff })); hat.position.y = 2.25;
-  const h1 = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.4, 6), new THREE.MeshLambertMaterial({ color: 0x220000 })); h1.position.set(-0.28, 1.95, 0); h1.rotation.z = 0.5;
-  const h2 = h1.clone(); h2.position.x = 0.28; h2.rotation.z = -0.5;
-  g.add(hat, h1, h2, box(0.08, 0.08, 0.03, 0xffee00, { x: -0.1, y: 1.7, z: 0.23, emissive: 0xffee00 }), box(0.08, 0.08, 0.03, 0xffee00, { x: 0.1, y: 1.7, z: 0.23, emissive: 0xffee00 }));
-  g.userData.armR.add(box(0.06, 0.5, 0.4, 0xc0c8d0, { y: -0.9, z: 0.25 }));
+function intern() {
+  const g = zombie({ shirt: 0x6ac0ff, tie: null, scale: 0.78, hair: 0x5a3a1a });
+  const c = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.05, 0.16, 8), new THREE.MeshStandardMaterial({ color: 0xffffff })); c.position.set(0, -0.62, 0.08); g.userData.armR.add(c);
+  return g;
+}
+function manager() {
+  const g = zombie({ shirt: 0x30343c, tie: 0xd5121a, scale: 1.15, hair: 0x9a9a9a });
+  g.userData.armL.add(box(0.36, 0.26, 0.03, 0x1a1a1a, { y: -0.62, z: 0.1 }));
+  return g;
+}
+function hrGhoul() {
+  const g = zombie({ skin: 0xc8c0e0, shirt: 0x7a3fb8, pants: 0x3a2a4a, tie: null, hair: 0xd8d0f0 });
+  g.userData.armR.add(box(0.3, 0.4, 0.03, 0xc8a878, { y: -0.6, z: 0.1 }));
+  g.traverse((o) => { if (o.material) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.8; } });
+  return g;
+}
+function printer() {
+  const g = new THREE.Group();
+  g.add(box(1.1, 0.8, 0.9, 0xd8d8dc, { y: 0.5 }), box(1.0, 0.1, 0.5, 0x2a2a30, { y: 0.95, z: -0.1 }), box(0.7, 0.03, 0.5, 0xffffff, { y: 0.42, z: 0.6 }),
+    box(0.16, 0.1, 0.03, 0xff2020, { x: -0.25, y: 0.72, z: 0.46, emissive: 0xff2020, glow: 2 }), box(0.16, 0.1, 0.03, 0xff2020, { x: 0.25, y: 0.72, z: 0.46, emissive: 0xff2020, glow: 2 }),
+    box(0.6, 0.12, 0.03, 0x111111, { y: 0.5, z: 0.46 }));
+  for (let i = 0; i < 5; i++) g.add(box(0.1, 0.12, 0.03, 0xffffff, { x: -0.24 + i * 0.12, y: 0.5, z: 0.475 }));
+  return g;
+}
+function zombieChef() {
+  const g = zombie({ shirt: 0xf4f4f4, pants: 0x1a1a1a, tie: null, hair: 0xd8c070, scale: 1.5 });
+  const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.24, 0.6, 10), new THREE.MeshStandardMaterial({ color: 0xffffff })); hat.position.y = 2.2; g.add(hat);
+  g.userData.armR.add(box(0.06, 0.5, 0.36, 0xc0c8d0, { y: -0.9, z: 0.2 }));
+  return g;
+}
+function undeadVP() {
+  const g = zombie({ skin: 0x6f9a6a, shirt: 0x14161c, pants: 0x14161c, tie: 0xffc020, hair: 0xe8e8e8 });
+  g.add(box(0.5, 0.12, 0.06, 0xffc020, { y: 1.98, emissive: 0x6a4a00 }));
+  const chart = new THREE.Group(); chart.add(box(0.7, 0.5, 0.03, 0xffffff, {}));
+  [0.34, 0.26, 0.16, 0.08].forEach((h, i) => chart.add(box(0.1, h, 0.04, 0xd5121a, { x: -0.22 + i * 0.15, y: -0.2 + h / 2, z: 0.02, emissive: 0xd5121a })));
+  chart.position.set(0, -0.7, 0.3); g.userData.armR.add(chart);
   return g;
 }
 
 export function createDiablo(ctx) {
   return createArpg(ctx, {
-    id: 'd4', look: { bloom: [0.45, 0.6, 0.9], exposure: 1.5, vignette: 0.9, sat: 1.2, shadowRange: 30, shadowAhead: 0 }, cam: 'iso', skin: 'd4', music: 'diablo', className: 'Barbarian Sous-Chef', zone: "Hell's Kitchen",
-    intro: "DIABLO: HELL'S KITCHEN<small>\"Your time starts… now.\"</small>",
-    winText: 'THE PRESSURE TEST IS OVER<small>A legendary item drops…</small>',
-    deathText: 'YOU HAVE BEEN ELIMINATED', spawn: [0, 6], bounds: [-17, 17, -118, 12],
-    loot: ['Legendary: Mystery Box', "Rare: Gordon's Lamb Sauce", "Unique: Colonel's Secret Recipe", 'Sacred: Immunity Pin', 'Magic: Blunt Whisk', 'Ancestral: Croquembouche', 'Rare: Burnt Apron'],
-    lootColor: '#ff8a1f', aoeColor: 0xff3a00, beaconColor: 0xff3a00,
+    id: 'd4', look: { bloom: [0.4, 0.6, 0.9], exposure: 1.45, vignette: 0.9, sat: 1.05, shadowRange: 30, shadowAhead: 0 }, cam: 'iso', skin: 'd4', music: 'diablo', className: 'Senior Analyst (Barbarian)', zone: 'Nielsen HQ',
+    intro: 'DIABLO: NIELSEN HQ<small>It is 5:01pm. Nobody has left. Nobody can.</small>',
+    winText: 'Q4 REVIEW CANCELLED<small>The location drops from the VP\'s cold hands…</small>',
+    deathText: 'YOU HAVE BEEN MADE REDUNDANT', spawn: [0, 6], bounds: [-17, 17, -148, 12],
+    affix: ['Synergised', 'Reply-All', 'Agile', 'Passive-Aggressive'], orbText: '+30 coffee',
+    loot: ['Lanyard of Access', 'Red Swingline Stapler', 'Standing Desk of the Whale', 'Ergonomic Mouse', 'Ratings Report (Unread)', "Bryan's Missing Mug", 'Noise-Cancelling Headset', 'Company Hoodie', 'Golden Parking Pass'],
+    lootColor: '#ff8a1f', aoeColor: 0xd5121a, beaconColor: 0x4ab8ff,
     build(scene, boxes, gfx) {
-      scene.background = new THREE.Color(0x070304); scene.fog = new THREE.Fog(0x0a0304, 40, 90);
-      gfx.gradEnv(scene, 0x1a0806, 0x5a1a08, 0x120404, { envIntensity: 0.5, visible: false });
-      scene.add(new THREE.HemisphereLight(0xffb090, 0x3a1410, 1.0));
-      const d = new THREE.DirectionalLight(0xffb48a, 2.2); d.position.set(-14, 30, 12); scene.add(d);
-      this.tick = motes(scene, { count: 260, range: 22, height: 7, color: 0xff7a20, size: 0.14, rise: 0.9, drift: 0.8, opacity: 0.9 });
+      scene.background = new THREE.Color(0x04060a); scene.fog = new THREE.Fog(0x060a10, 40, 90);
+      gfx.gradEnv(scene, 0x0a1220, 0x1a3a5a, 0x06080c, { envIntensity: 0.5, visible: false });
+      scene.add(new THREE.HemisphereLight(0xb8d0ff, 0x1a2230, 1.0));
+      const d = new THREE.DirectionalLight(0xcfe0ff, 2.0); d.position.set(-14, 30, 12); scene.add(d);
+      this.tick = motes(scene, { count: 200, range: 22, height: 7, color: 0xffffff, size: 0.16, rise: -0.25, drift: 1.2, opacity: 0.8 });
       const tex = canvasTex(128, 128, (g) => {
-        for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) { g.fillStyle = (x + y) % 2 ? '#3a3236' : '#241d20'; g.fillRect(x * 64, y * 64, 64, 64); }
-        for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(120,10,10,${rand(0.05, 0.2)})`; g.fillRect(rand(0, 128), rand(0, 128), rand(2, 12), rand(2, 12)); }
+        for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) { g.fillStyle = (x + y) % 2 ? '#3a4250' : '#333a47'; g.fillRect(x * 64, y * 64, 64, 64); }
+        for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(${rand(60, 110) | 0},${rand(70, 120) | 0},${rand(90, 140) | 0},.35)`; g.fillRect(rand(0, 128), rand(0, 128), 2, 2); }
+        for (let i = 0; i < 5; i++) { g.fillStyle = `rgba(90,60,30,${rand(0.15, 0.35)})`; g.beginPath(); g.arc(rand(0, 128), rand(0, 128), rand(3, 9), 0, 7); g.fill(); }
       });
-      tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(9, 34);
-      const ground = new THREE.Mesh(new THREE.PlaneGeometry(36, 136), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.42, metalness: 0.1, normalMap: (() => { const n = noiseNormal(256, 6, 0.35, 2); n.repeat.set(9, 34); return n; })() })); ground.rotation.x = -Math.PI / 2; ground.position.z = -53; scene.add(ground);
-      const WC = 0x2a2226;
-      wall(scene, boxes, -18.5, -53, 1, 136, 5, WC); wall(scene, boxes, 18.5, -53, 1, 136, 5, WC); wall(scene, boxes, 0, 13.5, 38, 1, 5, WC); wall(scene, boxes, 0, -119.5, 38, 1, 5, WC);
-      for (const z of [-30, -74]) { wall(scene, boxes, -11, z, 14, 1.4, 5, WC); wall(scene, boxes, 11, z, 14, 1.4, 5, WC); }
-      // benches + stoves
-      for (const [x, z] of [[-8, -6], [8, -6], [-8, -18], [8, -18], [-9, -46], [9, -46], [-9, -60], [9, -60], [0, -52]]) {
-        wall(scene, boxes, x, z, 5, 1.6, 1.1, 0x8a8f96);
-        const fl = box(0.9, 0.25, 0.9, 0xff5a00, { x: x - 1.2, y: 1.22, z, emissive: 0xff4400 }); scene.add(fl);
-        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.5, 10), new THREE.MeshLambertMaterial({ color: 0x33363a })); pot.position.set(x + 1, 1.35, z); scene.add(pot);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(9, 41);
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(36, 166), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, normalMap: (() => { const n = noiseNormal(256, 6, 0.35, 2); n.repeat.set(9, 41); return n; })() })); ground.rotation.x = -Math.PI / 2; ground.position.z = -68; scene.add(ground);
+      const WC = 0x5a6474, GL = { emissive: 0x2a6a9a, glow: 0.5 };
+      wall(scene, boxes, -18.5, -68, 1, 166, 5, WC); wall(scene, boxes, 18.5, -68, 1, 166, 5, WC); wall(scene, boxes, 0, 13.5, 38, 1, 5, WC); wall(scene, boxes, 0, -149.5, 38, 1, 5, WC);
+      // windows with a night skyline glow
+      for (let z = 4; z > -146; z -= 12) for (const sx of [-1, 1]) scene.add(box(0.1, 2.2, 7, 0x1a3a6a, { x: sx * 17.95, y: 2.8, z, emissive: 0x1a4a8a }));
+      // room dividers with badge-access doors
+      const gates = [];
+      [[-24, 'OPEN PLAN', 1], [-58, 'KITCHEN · MASTERCHEF FRIDAYS', 2], [-88, 'MEETING ROOMS', 3], [-118, 'EXECUTIVE BOARDROOM', 4]].forEach(([z, name, ph]) => {
+        wall(scene, boxes, -11, z, 14, 1, 5, WC); wall(scene, boxes, 11, z, 14, 1, 5, WC);
+        const mesh = box(8, 4.4, 0.3, 0x7ac8ff, { y: 2.2, z, ...GL }); mesh.material.transparent = true; mesh.material.opacity = 0.55; scene.add(mesh);
+        const bx = { x0: -4, x1: 4, z0: z - 0.5, z1: z + 0.5, h: 5 }; boxes.push(bx);
+        gates.push({ mesh, box: bx, ph, h: 5, name: name + ' door' });
+        scene.add(box(0.3, 0.5, 0.2, 0x22ff66, { x: 4.4, y: 1.4, z: z + 0.6, emissive: 0x22ff66, glow: 2 }));
+        const t = textSprite(name, { size: 0.8, color: '#cfe6ff' }); t.position.set(0, 5.8, z); scene.add(t);
+      });
+      // reception
+      const logo = canvasTex(512, 128, (g) => { g.fillStyle = '#0a1420'; g.fillRect(0, 0, 512, 128); g.fillStyle = '#fff'; g.font = 'bold 86px Arial,sans-serif'; g.textAlign = 'center'; g.fillText('Nielsen', 256, 92); g.fillStyle = '#2ab8ff'; g.fillRect(96, 104, 320, 6); });
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(12, 3), new THREE.MeshBasicMaterial({ map: logo })); sign.position.set(0, 3.2, 12.9); sign.rotation.y = Math.PI; scene.add(sign);
+      wall(scene, boxes, 0, -6, 9, 1.4, 1.2, 0xe8e8ee); scene.add(box(9.2, 0.1, 1.6, 0x2ab8ff, { y: 1.25, z: -6, emissive: 0x2ab8ff }));
+      for (const x of [-12, 12]) { wall(scene, boxes, x, 2, 3.4, 1.2, 0.8, 0x3a4660); wall(scene, boxes, x, -14, 1, 1, 0.7, 0x6a4a2a); const pl = new THREE.Mesh(new THREE.ConeGeometry(0.9, 2.2, 7), new THREE.MeshStandardMaterial({ color: 0x2a7a3a, flatShading: true })); pl.position.set(x, 1.8, -14); scene.add(pl); }
+      // cubicle farm
+      for (const z of [-32, -41, -50]) for (const x of [-12, -6, 6, 12]) {
+        wall(scene, boxes, x, z, 3.2, 0.3, 1.6, 0x8a94a8); wall(scene, boxes, x - 1.6, z + 1.2, 0.3, 2.6, 1.6, 0x8a94a8);
+        scene.add(box(2.6, 0.1, 1.2, 0xc8b89a, { x, y: 0.85, z: z + 0.9 }), box(0.9, 0.6, 0.08, 0x101418, { x, y: 1.3, z: z + 0.5 }), box(0.8, 0.5, 0.02, 0x4ab8ff, { x, y: 1.3, z: z + 0.56, emissive: 0x2a8adf, glow: 1.2 }));
       }
-      // torches / fire pits
-      for (const [x, z] of [[-16, 0], [16, -24], [-16, -52], [16, -84], [-16, -108], [16, -108]]) {
-        scene.add(box(0.5, 2.4, 0.5, 0x1a1214, { x, y: 1.2, z }), box(0.7, 0.5, 0.7, 0xff7a00, { x, y: 2.6, z, emissive: 0xff5a00 }));
-        const l = new THREE.PointLight(0xff5a1a, 60, 26); l.position.set(x, 3.2, z); scene.add(l);
+      // kitchen
+      for (const [x, z] of [[-9, -66], [9, -66], [-9, -80], [9, -80]]) {
+        wall(scene, boxes, x, z, 6, 1.6, 1.1, 0xb0b6be);
+        scene.add(box(0.9, 0.6, 0.7, 0x2a2a30, { x: x - 1.6, y: 1.4, z }), box(0.5, 0.3, 0.02, 0xffb020, { x: x - 1.6, y: 1.4, z: z + 0.36, emissive: 0xffa010, glow: 1.5 }));
+        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.5, 10), new THREE.MeshStandardMaterial({ color: 0x33363a })); pot.position.set(x + 1.4, 1.35, z); scene.add(pot);
       }
-      // boss arena
-      const pent = new THREE.Mesh(new THREE.RingGeometry(9, 9.5, 5), new THREE.MeshBasicMaterial({ color: 0xff2a00, side: THREE.DoubleSide })); pent.rotation.x = -Math.PI / 2; pent.position.set(0, 0.04, -98); scene.add(pent);
-      const s = textSprite('🔥 MASTERCHEF: PRESSURE TEST 🔥', { size: 1.2, color: '#ff5a1a' }); s.position.set(0, 6.5, -118); scene.add(s);
-      const s2 = textSprite('THE PANTRY', { size: 0.8, color: '#c8b8a0' }); s2.position.set(0, 5.6, -30); scene.add(s2);
-      const s3 = textSprite('THE WALK-IN', { size: 0.8, color: '#c8b8a0' }); s3.position.set(0, 5.6, -74); scene.add(s3);
+      wall(scene, boxes, 16.4, -73, 2, 3, 3.6, 0xe8ecf0);
+      // meeting rooms
+      for (const x of [-9, 9]) {
+        wall(scene, boxes, x, -103, 3, 9, 0.9, 0x6a4a2a);
+        const wb = box(0.1, 2, 5, 0xffffff, { x: x * 1.93, y: 2.4, z: -103, emissive: 0x666666 }); scene.add(wb);
+        for (let k = -3; k <= 3; k += 2) for (const sx of [-1, 1]) scene.add(box(0.7, 0.9, 0.7, 0x22262e, { x: x + sx * 2.4, y: 0.45, z: -103 + k }));
+      }
+      const mt = textSprite('"This could have been an email"', { size: 0.5, color: '#ffe14a' }); mt.position.set(0, 4.2, -103); scene.add(mt);
+      // boardroom
+      const ring = new THREE.Mesh(new THREE.RingGeometry(9, 9.4, 48), new THREE.MeshBasicMaterial({ color: 0xd5121a, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.set(0, 0.04, -133); scene.add(ring);
+      const chart = canvasTex(512, 256, (g) => { g.fillStyle = '#0a1018'; g.fillRect(0, 0, 512, 256); g.strokeStyle = '#ff3030'; g.lineWidth = 8; g.beginPath(); [[20, 40], [120, 70], [200, 60], [300, 130], [380, 150], [490, 230]].forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); g.fillStyle = '#fff'; g.font = 'bold 30px Arial'; g.fillText('Q4 RATINGS', 20, 240); });
+      const scr = new THREE.Mesh(new THREE.PlaneGeometry(14, 6), new THREE.MeshBasicMaterial({ map: chart })); scr.position.set(0, 4, -148.9); scene.add(scr);
+      for (const [x, z] of [[-14, 0], [14, -16], [-14, -40], [14, -50], [-14, -73], [14, -96], [-14, -110], [14, -126], [-14, -140]]) {
+        scene.add(box(2.4, 0.12, 0.6, 0xffffff, { x: x * 0.6, y: 4.9, z, emissive: 0xdfeaff, glow: 2 }));
+        const l = new THREE.PointLight(0xbcd8ff, 50, 24); l.position.set(x * 0.6, 4.4, z); scene.add(l);
+      }
+      return { gates };
     },
     makeHero: () => {
-      const g = makeDude({ shirt: 0xf4f4f4, pants: 0x30343c, hat: 0xffffff, hair: 0x3a2a1a });
-      g.add(box(0.5, 0.5, 0.03, 0x1a1a1a, { y: 0.95, z: 0.19 }));
-      g.userData.armR.add(box(0.05, 0.6, 0.22, 0xd0d8e0, { y: -0.95, z: 0.1 }));
+      const g = makeDude({ shirt: 0x2a6adf, pants: 0x30343c, hair: 0x1a1410, tie: 0xd5121a });
+      g.add(box(0.12, 0.16, 0.02, 0xffffff, { x: 0.12, y: 1.02, z: 0.22 }));
+      g.userData.armR.add(box(0.1, 0.12, 0.4, 0xd5121a, { y: -0.66, z: 0.16 }));
       return g;
     },
     kinds: {
+      intern: { name: 'Unpaid Intern', hp: 40, speed: 4.4, dmg: 5, range: 1.5, rate: 1.1, aggro: 14, color: 0x6ac0ff, make: intern },
+      zombie: { name: 'Corporate Zombie', hp: 80, speed: 2.9, dmg: 10, range: 1.7, rate: 1.4, aggro: 14, color: 0x8fae7a, make: zombie },
+      printer: { name: 'Printer (PC LOAD LETTER)', hp: 110, speed: 2.2, dmg: 13, range: 1.9, rate: 1.7, aggro: 9, color: 0xd8d8dc, hop: 0.3, make: printer, radius: 0.8 },
       chicken: { name: 'Raw Chicken', hp: 42, speed: 4.3, dmg: 6, range: 1.6, rate: 1.1, aggro: 14, color: 0xf2c4b8, hop: 0.25, make: chicken },
-      souffle: { name: 'Burnt Soufflé', hp: 95, speed: 2.7, dmg: 12, range: 1.8, rate: 1.5, aggro: 14, color: 0x2a1608, hop: 0.15, make: souffle, radius: 0.8 },
-      boss: { name: 'The Pressure Test', hp: 1900, speed: 2.7, dmg: 16, range: 4, rate: 1.5, aggro: 34, color: 0xb81a1a, boss: true, scale: 2.6, height: 2.4, make: demonChef, radius: 1.6, aoe: { every: 4, r: 4.4, delay: 1.5, d: 30 }, summon: 'chicken' },
+      chef: { name: 'Gordon, Head of Catering', hp: 620, speed: 3.2, dmg: 13, range: 2.4, rate: 1.4, aggro: 20, color: 0xf4f4f4, named: true, height: 3, make: zombieChef, radius: 1.1 },
+      manager: { name: 'Middle Manager', hp: 130, speed: 2.6, dmg: 9, range: 1.8, rate: 1.5, aggro: 15, color: 0x30343c, make: manager, radius: 0.7, mend: { every: 4, r: 7, amt: 25, say: '"Let\'s circle back"' } },
+      hr: { name: 'HR Ghoul', hp: 70, speed: 3.8, dmg: 11, range: 1.7, rate: 1.2, aggro: 16, color: 0x7a3fb8, make: hrGhoul },
+      boss: { name: 'The Undead VP of Ratings', hp: 2000, speed: 2.7, dmg: 16, range: 4, rate: 1.5, aggro: 34, color: 0x14161c, boss: true, scale: 2.6, height: 2.4, make: undeadVP, radius: 1.6, aoe: { every: 4, r: 4.4, delay: 1.5, d: 30 }, summon: 'intern' },
     },
     abilities: [
-      { icon: '🔥', name: 'Flambé', type: 'bolt', dmg: 21, cd: 0.4, range: 15, color: 0xff6a1a },
-      { icon: '🌪️', name: 'Whirlwind Whisk', type: 'nova', dmg: 36, cd: 5, r: 5.8, color: 0xd0d8e0 },
-      { icon: '🧪', name: 'Health Potion (Gravy)', type: 'heal', amt: 50, cd: 12, shout: '+50 gravy' },
-      { icon: '☄️', name: '11 Herbs & Spices', type: 'big', dmg: 125, cd: 12, range: 18, color: 0xffb020, shout: '11 HERBS & SPICES' },
+      { icon: '📎', name: 'Stapler Shot', type: 'bolt', dmg: 21, cd: 0.4, range: 15, color: 0xd5121a },
+      { icon: '🌪️', name: 'Swivel Chair Whirlwind', type: 'nova', dmg: 36, cd: 5, r: 5.8, color: 0xd0d8e0 },
+      { icon: '☕', name: 'Flat White', type: 'heal', amt: 50, cd: 12, shout: '+50 caffeine' },
+      { icon: '📧', name: 'Reply All', type: 'big', dmg: 125, cd: 12, range: 18, color: 0x4ab8ff, shout: 'PER MY LAST EMAIL' },
     ],
     phases: [
-      { text: (a) => `Slay the Raw Chickens in the Pantry: ${Math.min(10, a.kills)}/10`, at: [0, -14],
-        enter: (a) => a.pack('chicken', 11, 0, -14, 9), done: (a) => a.kills >= 10 },
-      { text: (a) => `Purge the Walk-in of Burnt Soufflés: ${Math.min(12, a.kills)}/12`, at: [0, -54], banner: 'THE WALK-IN<small>Something in here is very overcooked</small>',
-        enter: (a) => { a.pack('souffle', 7, 0, -54, 9); a.pack('chicken', 6, 0, -58, 9); }, done: (a) => a.kills >= 12 },
-      { text: () => '☠️ Survive THE PRESSURE TEST', at: [0, -98], banner: 'THE PRESSURE TEST<small>"Where is the LAMB SAUCE?!" — step out of the fire.</small>',
-        enter: (a) => { a.spawn('boss', 0, -100); a.sh.bs = 1; }, done: (a) => a.sh.bs && a.count('boss') === 0 },
+      { text: (a) => `Reception: get past the Unpaid Interns ${Math.min(9, a.kills)}/9`, at: [0, -14],
+        enter: (a) => a.pack('intern', 10, 0, -14, 7), done: (a) => a.kills >= 9 },
+      { text: (a) => `Open plan: clear the cubicle farm ${Math.min(12, a.kills)}/12`, at: [0, -42], banner: 'BADGE ACCEPTED · OPEN PLAN<small>"Do you have a minute?" They never stop asking.</small>',
+        enter: (a) => { a.pack('zombie', 9, 0, -40, 10); a.pack('printer', 4, 0, -48, 10); }, done: (a) => a.kills >= 12 },
+      { text: (a) => (a.count('chef') ? '☠️ Kitchen: defeat Gordon, Head of Catering' : 'Kitchen cleared'), at: [0, -74], banner: 'MASTERCHEF FRIDAYS<small>"It\'s RAW!" Someone microwaved fish again.</small>',
+        enter: (a) => { a.spawn('chef', 0, -78); a.pack('chicken', 7, 0, -72, 8); a.sh.cs = 1; }, done: (a) => a.sh.cs && a.count('chef') === 0 },
+      { text: (a) => `Meeting rooms: end the meetings ${Math.min(11, a.kills)}/11`, at: [0, -103], banner: 'MEETING ROOMS<small>Kill the Middle Managers first. They "circle back" and heal the rest.</small>',
+        enter: (a) => { a.pack('manager', 3, 0, -103, 4); a.pack('hr', 6, 0, -100, 5); a.pack('zombie', 4, 0, -108, 5); }, done: (a) => a.kills >= 11 },
+      { text: () => '☠️ Boardroom: survive the Q4 Review', at: [0, -133], banner: 'THE Q4 REVIEW<small>The Undead VP of Ratings. Step out of the red zones.</small>',
+        enter: (a) => { a.spawn('boss', 0, -136); a.sh.bs = 1; }, done: (a) => a.sh.bs && a.count('boss') === 0 },
     ],
   });
 }
