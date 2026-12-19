@@ -1,3 +1,8 @@
+import fpsP from './assets/prev/fps.jpg';
+import wowP from './assets/prev/wow.jpg';
+import d4P from './assets/prev/d4.jpg';
+import kartP from './assets/prev/kart.jpg';
+const PREV = { fps: fpsP, wow: wowP, d4: d4P, kart: kartP };
 import { mountTitle } from './title3d.js';
 import * as THREE from 'three';
 import { Net } from './net.js';
@@ -10,13 +15,13 @@ import { createWow, createDiablo } from './stages/arpg.js';
 import { createKart } from './stages/kart.js';
 
 const STAGES = [
-  { id: 'fps', n: 'Stage 1', em: '🔫', title: 'COUNTER-STAG', key: 'dates', reward: 'the dates', make: createFps,
+  { id: 'fps', hook: 'Beat the gamer girls to get the dates', n: 'Stage 1', em: '🔫', title: 'COUNTER-STAG', key: 'dates', reward: 'the dates', make: createFps,
     desc: 'Gamer maids are raiding the 7-Eleven. Defend the Slurpee machine for 5 rounds.' },
-  { id: 'wow', n: 'Stage 2', em: '🧋', title: 'WORLD OF BOBACRAFT', key: 'bring', reward: 'what to bring', make: createWow,
+  { id: 'wow', hook: 'Reach the Gates of China to get the packing list', n: 'Stage 2', em: '🧋', title: 'WORLD OF BOBACRAFT', key: 'bring', reward: 'what to bring', make: createWow,
     desc: 'Journey to China: pick a class, collect insulin, ride a Cybertruck, raid the gate.' },
-  { id: 'd4', n: 'Stage 3', em: '🔥', title: 'DIABLO: NIELSEN HQ', key: 'location', reward: 'the location', make: createDiablo,
+  { id: 'd4', hook: 'Survive the Nielsen office to get the location', n: 'Stage 3', em: '🔥', title: 'DIABLO: NIELSEN HQ', key: 'location', reward: 'the location', make: createDiablo,
     desc: 'Fight through the Nielsen offices: corporate zombies, middle managers and the Q4 Review.' },
-  { id: 'kart', n: 'Stage 4', em: '🏎️', title: 'GAMBLE RUMBLE KART', key: 'itinerary', reward: 'the itinerary', make: createKart,
+  { id: 'kart', hook: 'Win the downhill race to get the itinerary', n: 'Stage 4', em: '🏎️', title: 'GAMBLE RUMBLE KART', key: 'itinerary', reward: 'the itinerary', make: createKart,
     desc: 'Take your Tesla down Mt Akina. Finish top 3 against the tofu shop AE86.' },
 ];
 
@@ -92,29 +97,39 @@ function title() {
 function hub() {
   music('menu');
   net.state = { n: store.name, st: 'hub' };
+  let open = Math.max(0, STAGES.findIndex((x) => !store.done[x.id]));
   const render = () => {
     const done = store.done;
     const all = STAGES.every((s) => done[s.id]);
+    const next = STAGES.find((x) => !done[x.id]);
     const cards = STAGES.map((s, i) => {
       const locked = !DEV && i > 0 && !done[STAGES[i - 1].id];
       const here = [...net.peers.values()].filter((p) => p.st === s.id).map((p) => esc(p.n));
-      return `<button class="card ${locked ? 'locked' : ''} ${done[s.id] ? 'done' : ''}" data-i="${i}" ${locked ? 'disabled' : ''}>
-        <span class="n">${s.n} · unlocks ${s.reward}</span><span class="em">${s.em}</span><h3>${s.title}</h3><p>${s.desc}</p>
+      return `<div class="pv ${locked ? 'locked' : ''} ${done[s.id] ? 'done' : ''} ${open === i ? 'open' : ''}" data-i="${i}" tabindex="0" style="background-image:url(${PREV[s.id]})">
+        <span class="num">${i + 1}</span>
+        <div class="cap"><h3>${s.hook}</h3><p>${s.desc}</p>
         ${here.length ? `<span class="here">Playing now: ${here.join(', ')}</span>` : ''}
-        <span class="go">${locked ? '🔒 Beat the previous stage' : done[s.id] ? '✓ Cleared — play again' : 'PLAY ▶'}</span></button>`;
+        <span class="go">${done[s.id] ? '✓ Cleared' : locked ? '🔒 Locked' : 'Up next'}${DEV ? ' · DEV: click to jump' : ''}</span></div></div>`;
     }).join('');
     const peers = [...net.peers.values()];
     const roster = `<span>Squad <b>${esc(net.room)}</b> ${net.connected ? '' : '(connecting…)'}:</span><span class="chip"><b>${esc(store.name)}</b> (you)</span>` +
       peers.map((p) => `<span class="chip"><b>${esc(p.n)}</b> · ${p.st === 'hub' ? 'in lobby' : (STAGES.find((s) => s.id === p.st)?.title || 'playing')}</span>`).join('');
     const y = screen.scrollTop;
     show(`<div class="hub"><h2>BRYAN'S BIG BUCKS</h2>
-      <p class="sub">Everyone on the same squad code plays together. Jump into a stage — mates can join mid-game.</p>
-      <div class="cards">${cards}</div><div class="roster">${roster}</div>
+      <p class="sub">Four games, played in order with your squad. Each one you beat unlocks a piece of the invitation.</p>
+      <div class="pvs">${cards}</div>
+      ${next ? `<button class="btn" id="go">${Object.keys(done).length ? 'CONTINUE' : 'START'} ▶</button>` : ''}
+      <div class="roster">${roster}</div>
       <div class="hubbar"><button class="btn small ghost" id="share">Copy invite link</button>
       ${DEV ? '<button class="btn small ghost" id="devreset">DEV: reset progress</button><button class="btn small ghost" id="devall">DEV: unlock everything</button>' : ''}
       ${Object.keys(done).length ? `<button class="btn small ghost" id="inv">${all ? '📜 Open the full invitation' : 'View unlocked intel'}</button>` : ''}</div></div>`);
     screen.scrollTop = y;
-    screen.querySelectorAll('.card').forEach((c) => { c.onclick = () => startStage(STAGES[+c.dataset.i]); });
+    screen.querySelectorAll('.pv').forEach((c) => {
+      const i = +c.dataset.i;
+      c.onmouseenter = () => { open = i; };
+      c.onclick = () => { if (DEV && open === i) return startStage(STAGES[i]); open = i; screen.querySelectorAll('.pv').forEach((o) => o.classList.toggle('open', o === c)); };
+    });
+    if ($('#go')) $('#go').onclick = () => startStage(next);
     $('#share').onclick = () => {
       const url = `${location.origin}${location.pathname}?room=${net.room}`;
       navigator.clipboard?.writeText(url).then(() => ui.toast('Link copied'), () => prompt('Copy this link', url));

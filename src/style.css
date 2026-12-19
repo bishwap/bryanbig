@@ -178,3 +178,20 @@ button{font:inherit;color:inherit;cursor:pointer}
 .menu h1.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #title3d{width:min(760px,100vw);aspect-ratio:5/4;max-height:58vh;margin:0 -16px;display:block;border-radius:0;-webkit-mask-image:radial-gradient(ellipse 72% 72% at 50% 50%,#000 78%,transparent 100%);mask-image:radial-gradient(ellipse 72% 72% at 50% 50%,#000 78%,transparent 100%)}
 .menu{justify-content:flex-start}
+
+.hub .pvs{display:flex;gap:8px;width:100%;flex:1;min-height:min(62vh,560px);margin-bottom:14px}
+.pv{position:relative;flex:1;min-width:0;border-radius:16px;overflow:hidden;background-size:cover;background-position:center;border:2px solid #2a2a40;transition:flex .45s cubic-bezier(.2,.8,.2,1),filter .3s;outline:0}
+.pv::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 35%,#000d 100%)}
+.pv.open{flex:5;border-color:#ffcf4a}
+.pv.locked:not(.open){filter:grayscale(.85) brightness(.6)}
+.pv.done{border-color:#3fbf6a}
+.pv .num{position:absolute;top:8px;left:12px;z-index:1;font-family:Anton,Impact,sans-serif;font-size:44px;color:#fff;text-shadow:0 3px 0 #000}
+.pv .cap{position:absolute;left:0;right:0;bottom:0;z-index:1;padding:14px 16px;opacity:0;transform:translateY(10px);transition:opacity .3s .1s,transform .3s .1s;min-width:260px}
+.pv.open .cap{opacity:1;transform:none}
+.pv h3{margin:0 0 4px;font-family:Anton,Impact,sans-serif;font-size:clamp(20px,3vw,34px);letter-spacing:1px;color:#ffe14a;text-shadow:0 2px 0 #000}
+.pv p{margin:0;color:#e4e4ee;font-size:14px;line-height:1.4}
+.pv .go{display:block;margin-top:6px;font-weight:800;font-size:13px;color:#ffcf4a}
+.pv.done .go{color:#6fe08f}
+.pv .here{display:block;font-size:12px;color:#7fd4ff;margin-top:4px}
+@media (hover:hover){.hub .pvs:hover .pv{flex:1;border-color:#2a2a40}.hub .pvs:hover .pv .cap{opacity:0}.hub .pvs .pv:hover{flex:5;border-color:#ffcf4a;filter:none}.hub .pvs .pv:hover .cap{opacity:1;transform:none}}
+@media (orientation:portrait) and (max-width:700px){.hub .pvs{flex-direction:column;min-height:68vh}.pv .cap{min-width:0}.pv .num{font-size:30px}}
