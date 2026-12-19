@@ -5,10 +5,11 @@ import { sfx, music } from '../audio.js';
 import { noiseNormal, canvasNormal, motes, glowTex } from '../gfx.js';
 import { FX, hdr, box, wall, makeDude, animDude, textSprite, canvasTex, collide, rayBoxes, raySphere, rand, clamp } from '../util.js';
 
-const WAVES = [6, 8, 10];
-const SPAWNS = [[-24, -24], [24, -24], [-26, -6], [26, -6], [0, -22], [-12, -26], [12, -26]];
-const BOMB = { x: 0, z: -19 };
-const START = { x: 0, z: 24 };
+const WAVES = [5, 7, 9, 11, 12], ROUNDS = 5, BUY_TIME = 12;
+const HAIR = [0xff7ab8, 0x7ad8ff, 0xc89bff, 0xfff0a0, 0x9affc8, 0xff9a6a];
+const SPAWNS = [[-24, 24], [24, 24], [-26, 8], [26, 8], [0, 26], [-12, 26], [12, 26]];
+const BOMB = { x: 0, z: -21.5 };
+const START = { x: 0, z: -15 };
 // Counter-Strike economy: start with a pistol, earn cash per kill and per round, buy up.
 const GUNS = {
   usp: { name: 'USP-S "SECRET RECIPE"', dmg: 30, hs: 75, rate: 0.17, mag: 12, auto: false, reload: 1.1, kick: 0.02, len: 0.5 },
@@ -81,17 +82,29 @@ export function createFps(ctx) {
     g.fillStyle = '#fff'; g.font = 'bold 20px sans-serif'; g.textAlign = 'center'; g.fillText('lttstore', 64, 58); g.fillText('.com', 64, 82);
   });
   for (const [x, z, s] of [[-5, 14, 1.6], [-3.3, 14, 1.6], [6, 12, 1.6], [-22, 2, 1.6], [22, 4, 1.6], [8, -14, 1.6], [-8, -15, 1.6], [-8, -13.4, 1.6], [3, 20, 1.6], [-14, -22, 1.6], [14, -21, 1.6], [0, 9, 2.2]]) W(x, z, s, s, s, 0xffffff, crateTex);
-  // KFC bombsite
+  // 7-Eleven
   const kfcTex = canvasTex(512, 128, (g) => {
     g.fillStyle = '#fff'; g.fillRect(0, 0, 512, 128);
-    for (let x = 0; x < 512; x += 64) { g.fillStyle = '#d5121a'; g.fillRect(x, 0, 32, 128); }
-    g.fillStyle = '#d5121a'; g.fillRect(96, 14, 320, 100); g.fillStyle = '#fff'; g.font = 'bold 86px Impact,sans-serif'; g.textAlign = 'center'; g.fillText('🍗 KFC', 256, 96);
+    g.fillStyle = '#f58220'; g.fillRect(0, 12, 512, 30); g.fillStyle = '#008c45'; g.fillRect(0, 48, 512, 30); g.fillStyle = '#e4002b'; g.fillRect(0, 84, 512, 30);
+    g.fillStyle = '#fff'; g.fillRect(146, 4, 220, 120); g.fillStyle = '#e4002b'; g.font = 'bold 84px Impact,sans-serif'; g.textAlign = 'center'; g.fillText('7', 196, 96);
+    g.fillStyle = '#008c45'; g.font = 'bold 40px Impact,sans-serif'; g.fillText('ELEVEN', 286, 80);
   });
   W(0, -27.5, 20, 5, 5, 0xf4f4f4, null);
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(16, 3), new THREE.MeshBasicMaterial({ map: kfcTex })); sign.position.set(0, 3.4, -24.97); scene.add(sign);
-  scene.add(box(20.6, 0.5, 6, 0xd5121a, { y: 5.25, z: -27.3 }));
-  const site = new THREE.Mesh(new THREE.RingGeometry(3.2, 3.6, 40), new THREE.MeshBasicMaterial({ color: 0xd5121a, side: THREE.DoubleSide }));
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(16, 3), new THREE.MeshBasicMaterial({ map: kfcTex })); sign.position.set(0, 3.6, -24.97); scene.add(sign);
+  scene.add(box(20.6, 0.5, 6, 0x008c45, { y: 5.25, z: -27.3 }), box(20.6, 0.18, 6.1, 0xf58220, { y: 4.9, z: -27.3 }));
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(15, 1.9), new THREE.MeshStandardMaterial({ color: 0x9ad8ff, emissive: 0x9ad8ff, emissiveIntensity: 0.6, roughness: 0.1, metalness: 0.4 })); glass.position.set(0, 1.1, -24.96); scene.add(glass);
+  const site = new THREE.Mesh(new THREE.RingGeometry(4.2, 4.5, 40), new THREE.MeshBasicMaterial({ color: 0x00c8ff, side: THREE.DoubleSide }));
   site.rotation.x = -Math.PI / 2; site.position.set(BOMB.x, 0.03, BOMB.z); scene.add(site);
+  // Slurpee machine
+  const slurp = new THREE.Group();
+  slurp.add(box(2.6, 1, 1.1, 0xe8e8ee, { y: 0.5 }), box(2.6, 0.5, 1.1, 0xe4002b, { y: 2.45 }));
+  [0xff2a6a, 0x2a8cff, 0x7aff3a].forEach((c, i) => {
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 1.1, 16), new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.2, roughness: 0.15, transparent: true, opacity: 0.9 }));
+    tank.position.set(-0.85 + i * 0.85, 1.6, 0); slurp.add(tank, box(0.12, 0.12, 0.3, 0x222222, { x: -0.85 + i * 0.85, y: 1.15, z: 0.6 }));
+  });
+  const slbl = textSprite('SLURPEE', { size: 0.7, color: '#7fe8ff' }); slbl.position.y = 3.3; slurp.add(slbl);
+  slurp.position.set(BOMB.x, 0, BOMB.z); scene.add(slurp);
+  boxes.push({ x0: BOMB.x - 1.3, x1: BOMB.x + 1.3, z0: BOMB.z - 0.55, z1: BOMB.z + 0.55, h: 2.7 });
   // Tesla Superchargers + Cybertruck
   for (let i = 0; i < 4; i++) {
     const x = 26, z = 14 + i * 3;
@@ -105,13 +118,6 @@ export function createFps(ctx) {
   // Boba stall
   W(-26, -20, 4, 4, 3, 0xf7c6d9, null);
   const boba = textSprite('🧋 BOBA BRYAN', { size: 1.1, color: '#ff5fa2' }); boba.position.set(-26, 4, -20); scene.add(boba);
-
-  // Bomb (KFC bucket)
-  const bomb = new THREE.Group();
-  const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.36, 0.8, 16), new THREE.MeshLambertMaterial({ map: canvasTex(128, 64, (g) => { for (let x = 0; x < 128; x += 16) { g.fillStyle = (x / 16) % 2 ? '#fff' : '#d5121a'; g.fillRect(x, 0, 16, 64); } }) }));
-  bucket.position.y = 0.4;
-  const led = box(0.16, 0.16, 0.16, 0xff0000, { y: 0.9, emissive: 0xff0000 });
-  bomb.add(bucket, led); bomb.position.set(BOMB.x, 0, BOMB.z); bomb.visible = false; scene.add(bomb);
 
   // ----- viewmodel -----
   const gun = new THREE.Group();
@@ -145,16 +151,16 @@ export function createFps(ctx) {
     <div class="bl"><div class="money" id="money">$800</div>✚ <span id="hp">100</span> <span class="arm">⛨ <span id="arm">0</span></span><small>HEALTH · ARMOR</small></div><div class="br"><span id="ammo">12</span> / ∞ <span class="arm">💣<span id="nades">0</span></span><small id="gname"></small></div>
     <div class="scopeov" id="scopeov"></div><div class="buy" id="buy"></div>
     <div class="prompt" id="prompt"></div><div class="bar" id="bar"><i></i></div><div class="vig" id="vig"></div>
-    <div class="dead" id="dead"></div><div class="help" id="help">Click to lock mouse · WASD move · Click shoot · R reload · Space jump · B buy menu · 1/2 switch weapon · G grenade · E defuse</div>`;
+    <div class="dead" id="dead"></div><div class="help" id="help">Click to lock mouse · WASD move · Click shoot · R reload · Space jump · B buy menu · 1/2 switch weapon · G grenade</div>`;
   const $ = (id) => ui.hud.querySelector('#' + id);
   input.setButtons([{ id: 'fire', label: '🔫', cls: 'big p1' }, { id: 'jump', label: '⤒', cls: 'p2' }, { id: 'act', label: 'E', cls: 'p3' }, { id: 'reload', label: '↻', cls: 'p4' }, { id: 'buy', label: '$', cls: 'p5' }, { id: 'nade', label: '💣', cls: 'p6' }, { id: 'scope', label: '◎', cls: 'p7' }]);
   input.lock(true);
   music('fps');
-  ui.banner('COUNTER-STAG<small>Eliminate the short sellers. Protect the KFC.</small>', 3000);
+  ui.banner('COUNTER-STAG<small>The gamer maids want the Slurpee machine. Hold the 7-Eleven for 5 rounds.</small>', 3500);
 
   // ----- state -----
-  const me = { x: START.x + rand(-3, 3), y: 0, z: START.z, vy: 0, yaw: 0, pitch: 0, hp: 100, ammo: 12, cd: 0, money: 800, armor: 0, nades: 0, gun: 'usp', owned: { usp: 12 }, kills: 0, scoped: false, reload: 0, dead: 0, lastHurt: 0, defuse: 0 };
-  let won = false, lastPh = -1, recoil = 0, bobT = 0, beepT = 0, buyOpen = false;
+  const me = { x: START.x + rand(-3, 3), y: 0, z: START.z, vy: 0, yaw: Math.PI, pitch: 0, hp: 100, ammo: 12, cd: 0, money: 800, armor: 0, nades: 0, gun: 'usp', owned: { usp: 12 }, kills: 0, scoped: false, reload: 0, dead: 0, lastHurt: 0, defuse: 0 };
+  let wasBuying = true, won = false, lastPh = -1, recoil = 0, bobT = 0, beepT = 0, buyOpen = false;
   const nadesOut = [];
   const pay = (n, why) => { me.money = Math.min(16000, me.money + n); fx2(`+$${n}${why ? ' ' + why : ''}`); };
   const fx2 = (t) => { const m = $('money'); m.dataset.pop = t; m.classList.remove('pop'); void m.offsetWidth; m.classList.add('pop'); };
@@ -180,10 +186,31 @@ export function createFps(ctx) {
 
   const coop = new Coop(ctx, 'fps', scene, {
     makeEnemy(e) {
-      const boss = e.k === 'boss';
-      const g = makeDude({ shirt: boss ? 0x5a1a6a : 0x2a2a30, pants: 0x1a1a1e, tie: 0xd5121a, hair: 0x111111, scale: boss ? 1.5 : 1, skin: 0xe0b090 });
-      g.add(box(0.5, 0.08, 0.06, 0x111111, { y: 1.7, z: 0.22 })); // shades
-      if (boss) { const t = textSprite('HEDGE FUND MANAGER', { size: 0.4, color: '#ff6a6a' }); t.position.y = 2.5; g.add(t); }
+      const boss = e.k === 'boss', hc = boss ? 0xf4f4ff : HAIR[e.id % HAIR.length];
+      const g = makeDude({ shirt: 0x16161e, pants: 0xfafafa, hair: hc, skin: 0xffdcc8, scale: boss ? 1.45 : 1 });
+      const M = (c, x = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, ...x });
+      const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
+      const hm = M(hc, { roughness: 0.5 }), white = M(0xffffff), black = M(0x16161e);
+      add(new THREE.ConeGeometry(0.52, 0.55, 20, 1, true), M(0x16161e, { side: THREE.DoubleSide }), 0, 0.82, 0); // skirt
+      add(new THREE.TorusGeometry(0.5, 0.035, 6, 24), white, 0, 0.56, 0).rotation.x = Math.PI / 2; // petticoat frill
+      add(new THREE.BoxGeometry(0.34, 0.62, 0.03), white, 0, 0.98, 0.215); // apron
+      add(new THREE.BoxGeometry(0.3, 0.07, 0.04), white, 0, 1.4, 0.18); // collar
+      add(new THREE.SphereGeometry(0.05, 8, 6), M(0xff3a7a), 0, 1.37, 0.21); // bow
+      const bw = add(new THREE.BoxGeometry(0.42, 0.14, 0.06), white, 0, 1.0, -0.2); bw.rotation.z = 0.2; // back bow
+      add(new THREE.TorusGeometry(0.235, 0.03, 6, 20, Math.PI), white, 0, 1.76, 0.02); // frilly headband
+      for (const sx of [-1, 1]) {
+        const ear = add(new THREE.ConeGeometry(0.075, 0.16, 4), hm, sx * 0.15, 1.99, 0); ear.rotation.z = -sx * 0.25; // cat ears
+        add(new THREE.ConeGeometry(0.04, 0.09, 4), M(0xff9ac0), sx * 0.15, 1.975, 0.025).rotation.z = -sx * 0.25;
+        const tail = add(new THREE.CapsuleGeometry(0.075, 0.5, 4, 8), hm, sx * 0.3, 1.5, -0.08); tail.rotation.z = sx * 0.3; // twin tails
+        add(new THREE.SphereGeometry(0.045, 8, 6), M(0xff3a7a), sx * 0.26, 1.78, -0.06);
+        add(new THREE.CylinderGeometry(0.07, 0.07, 0.05, 10), black, sx * 0.24, 1.7, 0).rotation.z = Math.PI / 2; // headset cups
+        add(new THREE.SphereGeometry(0.03, 8, 6), M(0xff8aa8, { transparent: true, opacity: 0.7 }), sx * 0.14, 1.64, 0.2); // blush
+        add(new THREE.TorusGeometry(0.115, 0.022, 6, 14), white, sx * 0.15, 0.5, 0).rotation.x = Math.PI / 2; // thigh-high tops
+      }
+      const fr = add(new THREE.SphereGeometry(0.25, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.32), hm, 0, 1.71, 0.03); fr.rotation.x = 0.35; // fringe
+      const mic = add(new THREE.BoxGeometry(0.02, 0.02, 0.2), black, 0.2, 1.62, 0.12); mic.rotation.y = -0.5;
+      const kb = box(0.12, 0.5, 0.16, 0x222230, { y: -0.6, z: 0.18 }); kb.add(box(0.13, 0.4, 0.04, 0xff3ad8, { z: 0.09, emissive: 0xff3ad8, glow: 1.5 })); g.userData.armR.add(kb); // RGB blaster
+      const t = textSprite(boss ? 'HEAD MAID' : ['uwu', 'nya~', 'gg ez', 'senpai!', 'owo'][e.id % 5], { size: boss ? 0.42 : 0.3, color: boss ? '#ff6ab0' : '#ffc0e0' }); t.position.y = 2.4; g.add(t);
       return g;
     },
     makeAvatar(p) {
@@ -194,8 +221,8 @@ export function createFps(ctx) {
     animEnemy(e, dt) { animDude(e.obj, dt, e.moving, 1); e.obj.scale.setScalar((e.k === 'boss' ? 1.5 : 1) * (e.flash > 0 ? 1.12 : 1)); },
     animAvatar(a, p, dt, moving) { animDude(a.obj, dt, moving, 1); },
     onDie(m) {
-      fx.burst(m.x, 1.2, m.z, 0x33cc55, 14, 5); fx.text('$TSLA +420', m.x, 2.2, m.z, '#4dff7a', 0.5);
-      ui.toast(`<b>${m.n || '?'}</b> ︻╦╤─ ${m.k === 'boss' ? 'Hedge Fund Manager' : 'Short Seller'}`);
+      fx.burst(m.x, 1.2, m.z, 0xff7ab8, 18, 5); fx.text(['rage quit', 'lagging!!', 'reported', 'kyaa~'][(Math.random() * 4) | 0], m.x, 2.2, m.z, '#ff9ad0', 0.5);
+      ui.toast(`<b>${m.n || '?'}</b> ︻╦╤─ ${m.k === 'boss' ? 'Head Maid' : 'Gamer Maid'}`);
       if (m.by === net.id) { sfx.kill(); me.kills++; pay(m.k === 'boss' ? 1500 : 300, 'kill'); }
     },
     hostTick,
@@ -209,53 +236,60 @@ export function createFps(ctx) {
     $('vig').style.opacity = 0.7; setTimeout(() => { $('vig').style.opacity = 0; }, 200);
     if (me.hp <= 0) { me.hp = 0; me.dead = 3.5; coop.emit('pdead', { n: ctx.name }); }
   });
-  coop.on('pdead', (m) => ui.toast(`Short Seller ︻╦╤─ <b>${m.n}</b>`));
+  coop.on('pdead', (m) => ui.toast(`Gamer Maid ︻╦╤─ <b>${m.n}</b>`));
   coop.on('eshot', (m) => {
     const e = coop.ents.get(m.id); if (!e) return;
     const a = new THREE.Vector3(e.x, 1.4, e.z);
     const b = new THREE.Vector3(m.x + rand(-0.5, 0.5), 1.2 + rand(-0.4, 0.5), m.z + rand(-0.5, 0.5));
-    fx.beam(a, b, 0xffaa33, 0.07, 0.03);
+    fx.beam(a, b, 0xff5ad8, 0.07, 0.03);
     if (Math.hypot(e.x - me.x, e.z - me.z) < 40) sfx.eshot();
   });
   coop.on('pshot', (m) => { if (m.f !== net.id) { fx.beam(new THREE.Vector3(...m.a), new THREE.Vector3(...m.b), 0xfff0a0, 0.06, 0.03); sfx.eshot(); } });
-  coop.on('act', (m) => { if (coop.isHost && m.k === 'defuse' && sh().ph === 3) { sh().ph = 4; sh().by = m.n; } });
   coop.on('nade', (m) => { sfx.boom(); fx.burst(m.x, 0.6, m.z, 0xff8a20, 30, 10, 0.25); fx.ring(m.x, m.z, 6, 0xff8a20, 0.3); if (m.f !== net.id) ui.toast(`<b>${m.n}</b>: Fire in the hole!`); });
-  coop.on('boom', () => {
-    sfx.boom(); fx.burst(BOMB.x, 1, BOMB.z, 0xff6a00, 40, 12, 0.3);
-    ui.banner('💥 11 HERBS & SPICES EVERYWHERE<small>The bomb re-arms. Defuse it this time!</small>');
-    if (Math.hypot(me.x - BOMB.x, me.z - BOMB.z) < 14 && me.dead <= 0) { me.hp = Math.max(1, me.hp - 60); sfx.hurt(); }
-  });
-
+  coop.on('lost', () => { sfx.boom(); fx.burst(BOMB.x, 1.5, BOMB.z, 0x7fe8ff, 50, 12, 0.3); ui.banner('🥤 SLURPEE MACHINE DRAINED<small>Brain freeze. The round restarts.</small>', 3000); });
   function los(ax, az, bx, bz) {
     const dx = bx - ax, dz = bz - az, d = Math.hypot(dx, dz);
     return rayBoxes(ax, 1.5, az, dx / d, 0, dz / d, boxes, d) >= d - 0.01;
   }
-  function spawnWave(n, withBoss) {
-    for (let i = 0; i < n; i++) {
-      const s = SPAWNS[(Math.random() * SPAWNS.length) | 0];
-      coop.spawn('short', s[0] + rand(-2, 2), s[1] + rand(-2, 2), 60, { cd: rand(1, 3) });
+  function spawnWave(r) {
+    const extra = Math.min(4, coop.players().length - 1) * 2;
+    for (let i = 0; i < WAVES[r] + extra; i++) {
+      const sp = SPAWNS[(Math.random() * SPAWNS.length) | 0];
+      coop.spawn('short', sp[0] + rand(-2, 2), sp[1] + rand(-2, 2), 50 + r * 9, { cd: rand(1.5, 3.5), raid: i % 3 === 0 ? 1 : 0 });
     }
-    if (withBoss) coop.spawn('boss', 0, -22, 450, { cd: 2 });
+    if (r === ROUNDS - 1) coop.spawn('boss', 0, 24, 420, { cd: 2 });
   }
   function hostTick(dt) {
     const s = sh();
-    if (s.ph < 3) {
-      if (s.sp !== s.ph) { s.sp = s.ph; spawnWave(WAVES[s.ph], s.ph === 2); s.k0 = s.k; }
-      if (coop.count() === 0) s.ph++;
-      if (s.ph === 3) s.bomb = 50;
-    } else if (s.ph === 3) {
-      s.bomb -= dt;
-      if (coop.count() < 3 && Math.random() < dt * 0.5) spawnWave(1);
-      if (s.bomb <= 0) { s.bomb = 50; coop.emit('boom'); }
+    if (s.ph < ROUNDS) {
+      if (s.sp !== s.ph) {
+        // buy phase before each round
+        if (s.bt === undefined || s.bt < 0) s.bt = s.ph === 0 ? 6 : BUY_TIME;
+        s.bt -= dt;
+        if (s.bt <= 0) { s.sp = s.ph; s.bt = -1; s.mh = 100; spawnWave(s.ph); }
+      } else if (coop.count() === 0) { s.ph++; s.mh = 100; }
+      else if (s.mh <= 0) { for (const e of [...coop.ents.values()]) { if (e.obj) scene.remove(e.obj); coop.ents.delete(e.id); } s.sp = -1; s.bt = BUY_TIME; s.mh = 100; coop.emit('lost'); }
     }
     for (const e of coop.ents.values()) {
-      const t = coop.nearestPlayer(e.x, e.z);
+      let t = coop.nearestPlayer(e.x, e.z);
       e.moving = false;
       if (!t) continue;
+      // raiders ignore distant players and go for the Slurpee machine
+      if (e.raid && t.d > 9) {
+        const mx = BOMB.x - e.x, mz = BOMB.z + 1.6 - e.z, md = Math.hypot(mx, mz);
+        e.r = Math.atan2(mx, mz);
+        if (md > 2.2) {
+          const ox = e.x, oz = e.z; let ux = mx / md, uz = mz / md;
+          if (e.stuck > 0) { e.stuck -= dt; ux = e.sx; uz = e.sz; }
+          e.x += ux * 3.2 * dt; e.z += uz * 3.2 * dt; e.moving = true; collide(e, 0.45, boxes);
+          if (!(e.stuck > 0) && Math.hypot(e.x - ox, e.z - oz) < 3.2 * dt * 0.3) { const side = e.id % 2 ? 1 : -1; e.stuck = rand(0.6, 1.4); e.sx = (-mz / md) * side; e.sz = (mx / md) * side; }
+        } else sh().mh = Math.max(0, (sh().mh ?? 100) - 2.2 * dt);
+        continue;
+      }
       const dx = t.x - e.x, dz = t.z - e.z, d = t.d || 0.01;
       const see = los(e.x, e.z, t.x, t.z);
       e.r = Math.atan2(dx, dz);
-      const speed = e.k === 'boss' ? 2.4 : 3.4;
+      const R = sh().ph || 0, speed = e.k === 'boss' ? 2.4 : 3 + R * 0.15;
       const ox = e.x, oz = e.z;
       if (!see || d > 15) {
         let mx = dx / d, mz = dz / d;
@@ -272,10 +306,10 @@ export function createFps(ctx) {
       }
       e.cd -= dt;
       if (see && d < 34 && e.cd <= 0) {
-        e.cd = e.k === 'boss' ? 0.45 : rand(0.9, 1.7);
-        const hit = Math.random() < clamp(0.55 - d * 0.012, 0.15, 0.5);
+        e.cd = e.k === 'boss' ? 0.5 : rand(1.3, 2.2) - R * 0.12;
+        const hit = Math.random() < clamp(0.4 + R * 0.025 - d * 0.012, 0.12, 0.5);
         coop.emit('eshot', { id: e.id, x: t.x, z: t.z });
-        if (hit) coop.emit('dmg', { to: t.id, d: e.k === 'boss' ? 9 : 7 });
+        if (hit) coop.emit('dmg', { to: t.id, d: e.k === 'boss' ? 9 : 5 + Math.round(R * 0.5) });
       }
     }
   }
@@ -324,7 +358,7 @@ export function createFps(ctx) {
     if (me.dead > 0) {
       me.dead -= dt;
       $('dead').style.display = 'flex'; $('dead').innerHTML = `YOU GOT SHORTED<br>Respawning in ${Math.ceil(me.dead)}…`;
-      if (me.dead <= 0) { me.hp = 100; me.x = START.x + rand(-3, 3); me.z = START.z; me.ammo = GUNS[me.gun].mag; $('dead').style.display = 'none'; }
+      if (me.dead <= 0) { me.hp = 100; me.x = START.x + rand(-3, 3); me.z = START.z; me.yaw = Math.PI; me.ammo = GUNS[me.gun].mag; $('dead').style.display = 'none'; }
     } else {
       const m = input.move, sp = me.scoped ? 3.2 : me.gun === 'awp' ? 6.2 : 7.2;
       const fxv = -Math.sin(me.yaw), fzv = -Math.cos(me.yaw), rx = Math.cos(me.yaw), rz = -Math.sin(me.yaw);
@@ -355,15 +389,6 @@ export function createFps(ctx) {
         if (G.auto ? input.down('fire') : input.hit('fire') || (isTouch && input.down('fire'))) shoot(tg);
         else if (isTouch && tg.e && !G.scope) shoot(tg);
       }
-      // defuse
-      const near = s.ph === 3 && Math.hypot(me.x - BOMB.x, me.z - BOMB.z) < 3.4;
-      $('prompt').style.display = near ? 'block' : 'none';
-      if (near) {
-        $('prompt').textContent = isTouch ? 'Hold E to defuse the Zinger bomb' : 'Hold E to defuse the Zinger bomb';
-        if (input.down('act')) { me.defuse += dt / 4; if (me.defuse >= 1) { me.defuse = 0; coop.emit('act', { k: 'defuse', n: ctx.name }); } }
-        else me.defuse = 0;
-      } else me.defuse = 0;
-      $('bar').style.display = me.defuse > 0 ? 'block' : 'none'; $('bar').firstChild.style.width = me.defuse * 100 + '%';
     }
 
     // grenades
@@ -396,30 +421,25 @@ export function createFps(ctx) {
     Object.assign(coop.me, { x: me.x, y: me.y, z: me.z, r: me.yaw + Math.PI, hp: me.hp });
     coop.update(dt, { n: ctx.name });
     fx.update(dt);
-    bomb.visible = s.ph === 3;
+    const buying = s.ph < ROUNDS && s.sp !== s.ph;
     if (s.ph !== lastPh) {
-      if (lastPh >= 0 || s.ph > 0) {
-        if (s.ph >= 1 && s.ph <= 3) pay(1400 + s.ph * 500, 'round won');
-        if (s.ph === 1 || s.ph === 2) ui.banner(`WAVE ${s.ph + 1}<small>${s.ph === 2 ? 'The Hedge Fund Manager has entered the chat' : 'More shorts incoming'}</small>`);
-        if (s.ph === 3) { ui.banner('THE BOMB HAS BEEN PLANTED<small>Get to the KFC and defuse it</small>'); sfx.quest(); }
-      }
+      if (lastPh >= 0 && s.ph > lastPh) { pay(1400 + s.ph * 400, 'round won'); me.hp = Math.min(100, me.hp + 40); if (s.ph < ROUNDS) { ui.banner(`ROUND ${s.ph} SURVIVED<small>Buy time: press ${isTouch ? '$' : 'B'} to gear up. ${s.ph === ROUNDS - 1 ? 'Final round: the Head Maid is coming.' : 'They are getting better at this.'}</small>`, 3200); sfx.quest(); } }
       lastPh = s.ph;
     }
-    if (s.ph === 3) {
-      beepT -= dt; led.visible = beepT > 0.15;
-      if (beepT <= 0) { beepT = clamp(s.bomb / 25, 0.15, 1); if (Math.hypot(me.x - BOMB.x, me.z - BOMB.z) < 30) sfx.beep(); }
-    }
-    const left = coop.count();
+    if (buying !== wasBuying) { wasBuying = buying; if (!buying && s.ph < ROUNDS) { ui.banner(`ROUND ${s.ph + 1} / ${ROUNDS}<small>${['Welcome home, master~', 'They brought friends', 'Tryhards incoming', 'Sweaty lobby', 'HEAD MAID has entered the chat'][s.ph]}</small>`, 2000); sfx.go(); } }
+    const mh = Math.ceil(s.mh ?? 100), left = coop.count();
+    slbl.material.opacity = mh < 35 ? 0.6 + 0.4 * Math.sin(performance.now() / 90) : 1;
     $('obj').innerHTML = !coop.ready ? 'Syncing with squad…'
-      : s.ph < 3 ? `Wave ${s.ph + 1}/3 — Short sellers left: ${left}<small>${1 + coop.avatars.size} counter-stag${coop.avatars.size ? 's' : ''} online</small>`
-        : s.ph === 3 ? `💣 DEFUSE THE ZINGER BOMB — 0:${String(Math.max(0, Math.ceil(s.bomb))).padStart(2, '0')}<small>Bombsite KFC (north)</small>` : 'Counter-Stags win';
+      : s.ph >= ROUNDS ? 'Counter-Stags win'
+        : buying ? `BUY TIME — Round ${s.ph + 1}/${ROUNDS} in 0:${String(Math.max(0, Math.ceil(s.bt || 0))).padStart(2, '0')}<small>${isTouch ? 'Tap $' : 'Press B'} to buy weapons and armor</small>`
+          : `Round ${s.ph + 1}/${ROUNDS} — Maids left: ${left}<small>🥤 Slurpee machine <b style="color:${mh > 60 ? '#7fe8ff' : mh > 30 ? '#ffd54a' : '#f66'}">${mh}%</b> · ${1 + coop.avatars.size} defender${coop.avatars.size ? 's' : ''}</small>`;
     $('hp').textContent = Math.ceil(me.hp);
     $('ammo').textContent = me.reload > 0 ? '--' : me.ammo;
     $('money').textContent = '$' + me.money; $('arm').textContent = Math.ceil(me.armor); $('nades').textContent = me.nades; $('gname').textContent = GUNS[me.gun].name;
-    if (s.ph >= 4 && !won) {
-      won = true; ui.banner(`BOMB DEFUSED<small>${s.by || 'Counter-Stags'} saved the chicken. Counter-Stags win.</small>`, 4000); ctx.win();
+    if (s.ph >= ROUNDS && !won) {
+      won = true; ui.banner('7-ELEVEN DEFENDED<small>The Slurpees are safe. Counter-Stags win.</small>', 4000); ctx.win();
     }
   }
 
-  return { scene, camera, update, look: { bloom: [0.18, 0.4, 1.05], exposure: 0.7, vignette: 0.8, shadowRange: 42, shadowAhead: 18 }, me, dispose() { coop.dispose(); music(null); } };
+  return { scene, camera, update, look: { bloom: [0.18, 0.4, 1.05], exposure: 0.7, vignette: 0.8, shadowRange: 42, shadowAhead: 18 }, me, coop, dispose() { coop.dispose(); music(null); } };
 }

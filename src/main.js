@@ -10,7 +10,7 @@ import { createKart } from './stages/kart.js';
 
 const STAGES = [
   { id: 'fps', n: 'Stage 1', em: '🔫', title: 'COUNTER-STAG', key: 'dates', reward: 'the dates', make: createFps,
-    desc: 'Short sellers have planted a Zinger bomb at the KFC. Clear them out and defuse it.' },
+    desc: 'Gamer maids are raiding the 7-Eleven. Defend the Slurpee machine for 5 rounds.' },
   { id: 'wow', n: 'Stage 2', em: '🧋', title: 'WORLD OF BOBACRAFT', key: 'bring', reward: 'what to bring', make: createWow,
     desc: 'Quest for Linus in the Tapioca Fields, then raid the Boba Kraken.' },
   { id: 'd4', n: 'Stage 3', em: '🔥', title: "DIABLO: HELL'S KITCHEN", key: 'location', reward: 'the location', make: createDiablo,
@@ -159,12 +159,20 @@ function win(def) {
   sfx.win(); music(null);
   const inv = INVITE[def.key];
   const last = STAGES.every((s) => store.done[s.id]);
+  const next = STAGES[STAGES.indexOf(def) + 1];
   setTimeout(() => {
     endStage();
     show(`<div class="reveal"><div class="scroll"><div class="k">${def.title} cleared · intel unlocked</div>
       <h2>${esc(inv.title)}</h2>${inv.lines.map((l) => `<div class="line">${esc(l)}</div>`).join('')}
-      <button class="btn" id="cont">${last ? 'OPEN THE FULL INVITATION' : 'NEXT STAGE ▶'}</button></div></div>`);
-    $('#cont').onclick = () => (last ? invitation() : hub());
+      ${next ? `<div class="k" style="margin-top:14px">Next: ${next.n} · ${next.title}</div>` : ''}
+      <button class="btn" id="cont">${next ? 'CONTINUE ▶' : 'OPEN THE FULL INVITATION'}</button>
+      ${next ? '<div><button class="quit" id="tolobby" style="position:static;margin-top:10px">Back to lobby</button></div>' : ''}</div></div>`);
+    // one continuous run: the squad rolls straight into the next stage together
+    let left = 12;
+    const go = () => { clearInterval(tick); if (next) startStage(next); else if (last) invitation(); else hub(); };
+    const tick = next ? setInterval(() => { left--; const b = $('#cont'); if (!b) return clearInterval(tick); b.textContent = `CONTINUE ▶ (${left})`; if (left <= 0) go(); }, 1000) : 0;
+    $('#cont').onclick = go;
+    if (next) $('#tolobby').onclick = () => { clearInterval(tick); hub(); };
   }, 1800);
 }
 
