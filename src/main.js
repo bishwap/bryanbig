@@ -43,7 +43,7 @@ const ui = {
     while ($('#toasts').children.length > 5) $('#toasts').firstChild.remove();
   },
   banner(html, ms = 2200) {
-    const b = $('#banner'); b.innerHTML = html; b.classList.add('on');
+    const b = $('#banner'); b.innerHTML = `<div>${html}</div>`; b.classList.add('on');
     clearTimeout(ui._bt); ui._bt = setTimeout(() => b.classList.remove('on'), ms);
   },
 };

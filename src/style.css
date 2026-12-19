@@ -11,7 +11,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 /* ---------- menus ---------- */
 .menu{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 16px calc(24px + env(safe-area-inset-bottom));background:radial-gradient(ellipse at 50% 0%,#3a1030 0%,#0b0c16 60%)}
-.menu h1{font-family:Impact,"Arial Black",sans-serif;font-size:clamp(44px,11vw,104px);letter-spacing:2px;margin:0;line-height:.95;text-align:center;background:linear-gradient(#fff200,#ff5a1f);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 0 #000)}
+.menu h1{font-family:Anton,Impact,"Arial Black",sans-serif;font-size:clamp(44px,11vw,104px);letter-spacing:2px;margin:0;line-height:.95;text-align:center;background:linear-gradient(#fff200,#ff5a1f);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 0 #000)}
 .menu .tag{letter-spacing:5px;font-size:12px;color:#ffb37a;text-transform:uppercase;margin:0 0 10px;text-align:center}
 .menu p.lead{max-width:520px;text-align:center;color:#c9c9d6;line-height:1.5;margin:14px 0 20px}
 .field{display:flex;flex-direction:column;gap:6px;width:min(340px,100%);margin-bottom:12px;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#9a9ab0}
@@ -22,12 +22,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 .btn.ghost{background:#1c1c2a;box-shadow:0 5px 0 #0a0a12;border:1px solid #34344a}
 .btn.small{min-width:0;padding:9px 14px;font-size:14px;box-shadow:0 3px 0 #0a0a12}
 .hub{min-height:100%;padding:18px 14px calc(30px + env(safe-area-inset-bottom));background:radial-gradient(ellipse at 50% 0%,#2a1038 0%,#0b0c16 70%);display:flex;flex-direction:column;align-items:center}
-.hub h2{font-family:Impact,"Arial Black",sans-serif;font-size:clamp(28px,6vw,48px);margin:6px 0 2px;letter-spacing:1px;text-align:center}
+.hub h2{font-family:Anton,Impact,"Arial Black",sans-serif;font-size:clamp(28px,6vw,48px);margin:6px 0 2px;letter-spacing:1px;text-align:center}
 .hub .sub{color:#b9b9cc;margin:0 0 14px;text-align:center;font-size:14px}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;width:min(1080px,100%)}
 .card{position:relative;border-radius:16px;padding:16px;background:#151522;border:2px solid #2a2a40;text-align:left;display:flex;flex-direction:column;gap:6px;min-height:170px;overflow:hidden;pointer-events:auto}
 .card .em{font-size:38px}
-.card h3{margin:0;font-size:20px;font-family:Impact,"Arial Black",sans-serif;letter-spacing:1px}
+.card h3{margin:0;font-size:20px;font-family:Anton,Impact,"Arial Black",sans-serif;letter-spacing:1px}
 .card .n{font-size:11px;letter-spacing:3px;color:#ffb37a;text-transform:uppercase}
 .card p{margin:0;color:#b9b9cc;font-size:13px;line-height:1.4;flex:1}
 .card .go{margin-top:6px;font-weight:800;color:#ffcf4a;font-size:14px}
@@ -44,7 +44,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .reveal{min-height:100%;display:flex;align-items:center;justify-content:center;padding:20px;background:#000c}
 .scroll{width:min(560px,100%);background:linear-gradient(#f6e7c1,#e2c98f);color:#2a1a08;border-radius:10px;padding:26px 24px;box-shadow:0 0 0 6px #6b4a1e,0 20px 60px #000;text-align:center;animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
 .scroll .k{letter-spacing:5px;font-size:11px;text-transform:uppercase;color:#8a5a1e}
-.scroll h2{font-family:Impact,"Arial Black",sans-serif;font-size:38px;margin:6px 0 12px;letter-spacing:1px}
+.scroll h2{font-family:Anton,Impact,"Arial Black",sans-serif;font-size:38px;margin:6px 0 12px;letter-spacing:1px}
 .scroll .line{font-size:18px;line-height:1.5;margin:4px 0;font-weight:600;white-space:pre-wrap}
 .scroll .btn{margin-top:18px}
 .scroll.final{width:min(680px,100%);text-align:left}
@@ -56,14 +56,14 @@ button{font:inherit;color:inherit;cursor:pointer}
 #toasts{display:flex;flex-direction:column;align-items:flex-end;gap:4px;padding:54px 10px 0;font-size:13px}
 .toast{background:#000a;padding:4px 9px;border-radius:5px;animation:fade 4s forwards;max-width:70vw;text-align:right}
 @keyframes fade{0%,80%{opacity:1}100%{opacity:0}}
-#banner{display:flex;align-items:center;justify-content:center;text-align:center;font-family:Impact,"Arial Black",sans-serif;font-size:clamp(30px,8vw,72px);letter-spacing:2px;text-shadow:0 4px 0 #000,0 0 30px #000;opacity:0;transition:opacity .3s;padding:0 20px}
+#banner{display:flex;align-items:center;justify-content:center;text-align:center;font-family:Anton,Impact,"Arial Black",sans-serif;font-size:clamp(30px,8vw,72px);letter-spacing:2px;text-shadow:0 4px 0 #000,0 0 30px #000;opacity:0;transition:opacity .3s;padding:0 20px}
 #banner.on{opacity:1}
 #banner small{display:block;font:600 16px system-ui;letter-spacing:1px;margin-top:8px}
 .quit{position:absolute;top:calc(8px + env(safe-area-inset-top));left:calc(8px + env(safe-area-inset-left));pointer-events:auto;background:#000a;border:1px solid #fff3;border-radius:8px;padding:6px 10px;font-size:12px}
 .obj{position:absolute;top:calc(8px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:#000a;padding:7px 14px;border-radius:8px;font-weight:700;font-size:14px;text-align:center;max-width:64vw;border:1px solid #fff2}
 .obj small{display:block;font-weight:400;color:#bbb;font-size:11px}
 .prompt{position:absolute;left:50%;top:62%;transform:translateX(-50%);background:#000c;padding:8px 14px;border-radius:8px;font-weight:700;border:1px solid #ffd54a;color:#ffd54a;display:none;white-space:nowrap}
-.dead{position:absolute;inset:0;background:#6008;display:none;align-items:center;justify-content:center;font:900 30px Impact,sans-serif;letter-spacing:2px;text-align:center}
+.dead{position:absolute;inset:0;background:#6008;display:none;align-items:center;justify-content:center;font:400 30px Anton,Impact,sans-serif;letter-spacing:2px;text-align:center}
 .vig{position:absolute;inset:0;box-shadow:inset 0 0 120px 30px #f00;opacity:0;transition:opacity .25s}
 .help{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);font-size:11px;color:#fff9;background:#0007;padding:3px 9px;border-radius:5px;white-space:nowrap}
 .touchdev .help{display:none}
@@ -117,7 +117,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .dialog b{color:#ffd54a;display:block;margin-bottom:4px}
 
 /* ---------- Stage 4: Kart ---------- */
-.kart{font-family:Impact,"Arial Black",sans-serif;font-style:italic;text-shadow:2px 2px 0 #000}
+.kart{font-family:Anton,Impact,"Arial Black",sans-serif;font-style:italic;text-shadow:2px 2px 0 #000}
 .kart .pos{position:absolute;right:calc(14px + env(safe-area-inset-right));top:calc(44px + env(safe-area-inset-top));font-size:54px;color:#ffe14a}
 .kart .pos small{font-size:20px}
 .kart .lap{position:absolute;left:calc(14px + env(safe-area-inset-left));top:calc(46px + env(safe-area-inset-top));font-size:22px}
