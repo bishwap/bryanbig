@@ -166,3 +166,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 @media (orientation:portrait){.obj{max-width:56vw;font-size:12px}}
 @media (max-width:760px){.obj{left:auto;right:calc(8px + env(safe-area-inset-right));transform:none;max-width:52vw}}
 @media (max-width:900px){.rpg.d4 .frame.tgt{top:calc(66px + env(safe-area-inset-top));width:220px}.touchdev .rpg .gold{top:calc(124px + env(safe-area-inset-top))}}
+
+.rpg .cpick{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,92vw);background:#1a1206f4;border:2px solid #b8962e;border-radius:10px;padding:12px 14px;pointer-events:auto;z-index:6;text-align:center}
+.rpg .cpick h3{margin:0 0 8px;color:#ffd54a;font-family:Georgia,serif}
+.rpg .cpick button{display:grid;grid-template-columns:44px 1fr;column-gap:10px;width:100%;margin:6px 0;padding:9px 10px;text-align:left;background:#2a1f0c;border:1px solid #b8962e88;border-radius:7px;color:#fff;cursor:pointer}
+.rpg .cpick button span{grid-row:1/3;font-size:30px;align-self:center}.rpg .cpick button b{color:#ffd54a;font-size:15px}.rpg .cpick button small{font-size:12px;opacity:.85}
+.rpg .mpb i{background:linear-gradient(#7fe8ff,#18a0d8)!important}

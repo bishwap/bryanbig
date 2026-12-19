@@ -13,7 +13,8 @@ function createArpg(ctx, cfg) {
   const camera = new THREE.PerspectiveCamera(iso ? 32 : 62, innerWidth / innerHeight, 0.1, 400);
   const fx = new FX(scene);
   const boxes = [];
-  cfg.build(scene, boxes, ctx.gfx);
+  const world = cfg.build(scene, boxes, ctx.gfx) || {};
+  const gates = world.gates || [], nodes = world.nodes || [];
 
   const npcs = (cfg.npcs || []).map((n) => {
     const obj = n.make(); obj.position.set(n.x, 0, n.z); obj.rotation.y = n.r || 0; scene.add(obj);
@@ -29,6 +30,7 @@ function createArpg(ctx, cfg) {
   ui.hud.innerHTML = `<div class="obj" id="obj"></div>
     <div class="frame"><b>${ctx.name}</b> · <span id="cls"></span><div class="hpb"><i id="hpb"></i></div>${wow ? '<div class="mpb"><i id="mpb"></i></div>' : ''}</div>
     <div class="xp"><i id="xpb"></i><span id="xpt"></span></div><div class="castbar" id="cast"><i></i><span></span></div>
+    ${cfg.classes ? `<div class="cpick" id="cpick"><h3>Choose your class</h3>${cfg.classes.map((c, i) => `<button data-i="${i}"><span>${c.icon}</span><b>${isTouch ? '' : i + 1 + ' · '}${c.name}</b><small>${c.desc}</small></button>`).join('')}</div>` : ''}
     ${wow ? '<div class="qlog" id="qlog"></div><div class="chat" id="chat"></div><div class="roll" id="roll"></div>' : ''}
     ${d4 ? '<div class="gold" id="gold"></div>' : ''}
     <div class="frame tgt" id="tgt"><span id="tn"></span><div class="hpb"><i id="thp"></i></div></div>
@@ -37,15 +39,24 @@ function createArpg(ctx, cfg) {
     <div class="prompt" id="prompt"></div><div class="dialog" id="dialog"></div><div class="vig" id="vig"></div><div class="dead" id="dead"></div>
     <div class="help" id="help">${iso ? 'WASD move' : 'Click to lock mouse · WASD move · Mouse look'} · Hold click / 1 attack · 2 3 4 abilities · E talk${d4 ? ' · SPACE evade · walk over loot to pick it up' : ''}</div>`;
   const $ = (id) => ui.hud.querySelector('#' + id);
-  input.setButtons([...cfg.abilities.map((a, i) => ({ id: 'a' + (i + 1), label: a.icon, cls: (i === 0 ? 'big ' : '') + 'p' + (i + 1) })), { id: 'act', label: '💬', cls: 'p5' }, ...(d4 ? [{ id: 'dodge', label: '⤳', cls: 'p6' }] : [])]);
+  input.setButtons([...cfg.abilities.map((a, i) => ({ id: 'a' + (i + 1), label: a.icon, cls: (i === 0 ? 'big ' : '') + 'p' + (i + 1) })), { id: 'act', label: '💬', cls: 'p5' }, ...(d4 ? [{ id: 'dodge', label: '⤳', cls: 'p6' }] : []), ...(cfg.mount ? [{ id: 'mount', label: '🚙', cls: 'p6' }] : [])]);
   input.lock(!iso);
   music(cfg.music);
   ui.banner(cfg.intro, 3200);
 
   // ----- player -----
-  const me = { x: cfg.spawn[0] + rand(-2, 2), z: cfg.spawn[1] + rand(-2, 2), r: Math.PI, hp: 100, dead: 0, cds: [0, 0, 0, 0], cast: 0, lastHurt: 9, target: null, xp: 0, lvl: wow ? 60 : 1, mana: 100, bonus: 1, gold: 0, iframe: 0, dodgeCd: 0, dash: 0, dvx: 0, dvz: 0, casting: null };
+  const me = { x: cfg.spawn[0] + rand(-2, 2), z: cfg.spawn[1] + rand(-2, 2), r: Math.PI, hp: 100, dead: 0, cds: [0, 0, 0, 0], cast: 0, lastHurt: 9, target: null, xp: 0, lvl: wow ? 60 : 1, mana: cfg.manaStart ?? 100, cls: null, mt: false, bonus: 1, gold: 0, iframe: 0, dodgeCd: 0, dash: 0, dvx: 0, dvz: 0, casting: null };
   let camYaw = iso ? Math.PI / 4 : 0, camPitch = iso ? 0.82 : 0.32;
   const body = cfg.makeHero(); scene.add(body);
+  const mountObj = cfg.mount ? cfg.mount.make() : null; if (mountObj) { mountObj.visible = false; scene.add(mountObj); }
+  const MN = cfg.manaName || 'mana';
+  function pickClass(i) {
+    if (me.cls) return; me.cls = cfg.classes[i]; $('cpick').style.display = 'none'; sfx.quest();
+    body.userData.torso.material.color.set(me.cls.color);
+    ui.toast(`You are a <b>${me.cls.name}</b>. ${me.cls.desc}`);
+  }
+  if (cfg.classes) $('cpick').querySelectorAll('button').forEach((b) => { b.onclick = () => pickClass(+b.dataset.i); });
+  let zoneName = cfg.zone, unlocked = -1;
   let clockT = 0;
   let won = false, lastPh = -1, dialogT = 0, rollT = 0, rollItem = null, myRoll = null, manaWarn = 0, chatT = 4;
   const rolls = [], drops = [], qText = [];
@@ -83,7 +94,7 @@ function createArpg(ctx, cfg) {
         const t = textSprite(`${AFFIX[e.id % 4]} ${cfg.kinds[e.k].name}`, { size: 0.45, color: '#ffb020' }); t.position.y = 2.6; g.add(t);
         const halo = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.15, 24), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff8a10).multiplyScalar(3), side: THREE.DoubleSide, transparent: true, opacity: 0.8 })); halo.rotation.x = -Math.PI / 2; halo.position.y = 0.06; g.add(halo);
       }
-      if (cfg.kinds[e.k].boss) { const t = textSprite(cfg.kinds[e.k].name, { size: 0.9, color: '#ff6a4a' }); t.position.y = cfg.kinds[e.k].height + 1; g.add(t); }
+      if (cfg.kinds[e.k].boss || cfg.kinds[e.k].named) { const t = textSprite(cfg.kinds[e.k].name, { size: 0.9, color: '#ff6a4a' }); t.position.y = cfg.kinds[e.k].height + 1; g.add(t); }
       return g;
     },
     makeAvatar(p) {
@@ -109,7 +120,8 @@ function createArpg(ctx, cfg) {
       fx.text(loot, m.x, 2.4, m.z, cfg.lootColor, 0.55);
       if (m.by === net.id) { sfx.kill(); ui.toast(`You receive loot: <b style="color:${cfg.lootColor}">${loot}</b>`); }
       if (kd.boss) { sfx.boom(); ui.toast(`<b>${m.n || 'The party'}</b> has slain ${kd.name}!`); }
-      if (m.by === net.id) gainXp(kd.boss ? 400 : m.el ? 90 : 30);
+      if (m.by === net.id) gainXp(kd.boss ? 400 : kd.named ? 150 : m.el ? 90 : 30);
+      if (cfg.manaKill && Math.hypot(m.x - me.x, m.z - me.z) < 30) { const n = m.by === net.id ? cfg.manaKill : cfg.manaKill / 2; me.mana = Math.min(100, me.mana + n); fx.text(`+${n} ${MN}`, me.x, 2.8, me.z, '#7fe8ff', 0.36); }
       if (wow && kd.boss) { rollItem = '[Wide Straw of the Kraken]'; rollT = 7; myRoll = null; rolls.length = 0; $('roll').style.display = 'block'; $('roll').innerHTML = `<b style="color:#a335ee">${rollItem}</b><small>Epic · Binds when picked up</small><div><button data-r="Need">🎲 Need${isTouch ? '' : ' [N]'}</button><button data-r="Greed">💰 Greed${isTouch ? '' : ' [G]'}</button></div>`; $('roll').querySelectorAll('button').forEach((b) => { b.onclick = () => doRoll(b.dataset.r); }); }
       if (d4) {
         const r = Math.random();
@@ -143,11 +155,14 @@ function createArpg(ctx, cfg) {
     if (me.dead > 0 || won) return;
     if (me.iframe > 0) { fx.text('Evaded', me.x, 2.6, me.z, '#9ad8ff', 0.4); return; }
     if (me.casting && wow) me.casting.t = Math.min(me.casting.total, me.casting.t + 0.3);
+    if (me.mt) { me.mt = false; ui.toast('Dismounted'); }
+    d *= me.cls?.take ?? 1;
     me.hp -= d; me.lastHurt = 0; sfx.hurt();
     $('vig').style.opacity = 0.6; setTimeout(() => { $('vig').style.opacity = 0; }, 200);
     if (me.hp <= 0) { me.hp = 0; me.dead = 4; ui.toast('You died. Release spirit…'); }
   }
   coop.on('dmg', (m) => { if (m.to === net.id) hurt(m.d); });
+  coop.on('taunt', (m) => { if (!coop.isHost) return; for (const e of coop.ents.values()) if (Math.hypot(e.x - m.x, e.z - m.z) < m.r) { e.tt = m.f; e.ttT = 6; e.aggro = 1; } });
   coop.on('aoe', (m) => {
     fx.ring(m.x, m.z, m.r, cfg.aoeColor, m.delay, () => {
       fx.burst(m.x, 0.5, m.z, cfg.aoeColor, 14, 6, 0.2); sfx.nova();
@@ -178,7 +193,8 @@ function createArpg(ctx, cfg) {
     const list = [...coop.ents.values()];
     for (const e of list) {
       const kd = cfg.kinds[e.k];
-      const t = coop.nearestPlayer(e.x, e.z);
+      let t = coop.nearestPlayer(e.x, e.z);
+      if (e.ttT > 0) { e.ttT -= dt; const p = coop.players().find((q) => q.id === e.tt && q.hp > 0); if (p) t = { ...p, d: Math.hypot(p.x - e.x, p.z - e.z) }; }
       e.moving = false;
       if (e.stT > 0) { e.stT -= dt; if (e.stT <= 0) e.st = 0; }
       if (!t) continue;
@@ -223,15 +239,17 @@ function createArpg(ctx, cfg) {
   function useAbility(i, cast) {
     const a = cfg.abilities[i];
     if (me.cds[i] > 0 || me.dead > 0 || won || (me.casting && !cast)) return;
+    if (a.unlock > sh().ph) { if (manaWarn <= 0) { ui.toast(`🔒 ${a.name} unlocks further down the road`); manaWarn = 1.5; } return; }
+    if (me.mt) me.mt = false;
     const cost = wow ? a.mana ?? [0, 15, 20, 35][i] : 0;
-    if (me.mana < cost) { if (manaWarn <= 0) { ui.toast('<span style="color:#f66">Not enough mana</span>'); manaWarn = 1.5; } return; }
+    if (me.mana < cost) { if (manaWarn <= 0) { ui.toast(`<span style="color:#f66">Not enough ${MN}</span>`); manaWarn = 1.5; } return; }
     if (wow && a.type === 'big' && !cast) {
       if (!pickTarget(a.range)) { ui.toast('No target in range'); return; }
       me.casting = { i, t: 1.5, total: 1.5 }; return;
     }
     me.mana -= cost;
     const crit = Math.random() < 0.2;
-    const dmg = Math.round(a.dmg * rand(0.85, 1.2) * me.bonus * (crit ? 2 : 1)), cs = crit ? '!' : '';
+    const dmg = Math.round(a.dmg * rand(0.85, 1.2) * me.bonus * (me.cls?.dmg ?? 1) * (crit ? 2 : 1)), cs = crit ? '!' : '';
     if (a.type === 'bolt' || a.type === 'big') {
       const t = pickTarget(a.range);
       if (!t) { if (i > 0) ui.toast('No target in range'); return; }
@@ -249,10 +267,12 @@ function createArpg(ctx, cfg) {
       fx.ring(me.x, me.z, a.r, a.color, 0.35); sfx.nova();
       for (const e of coop.ents.values()) if (Math.hypot(e.x - me.x, e.z - me.z) < a.r + 0.8) { coop.hit(e.id, dmg, { n: ctx.name }); fx.text(dmg + cs, e.x, 2.2, e.z, '#ffe14a', crit ? 0.62 : 0.45); }
       coop.emit('pfx', { k: 'nova', a: [me.x, me.z], r: a.r, c: a.color });
+      if (me.cls?.taunt) { coop.emit('taunt', { x: me.x, z: me.z, r: a.r + 6 }); fx.text('TAUNT', me.x, 3, me.z, '#ffb020', 0.5); }
     } else if (a.type === 'heal') {
-      me.hp = Math.min(100, me.hp + a.amt); sfx.heal(); fx.burst(me.x, 1, me.z, 0x55ff88, 12, 3);
-      fx.text(a.shout || `+${a.amt}`, me.x, 2.6, me.z, '#6fff9a', 0.45);
-      coop.emit('pfx', { k: 'heal', a: [me.x, me.z], amt: a.amt });
+      const amt = Math.round(a.amt * (me.cls?.heal ?? 1));
+      me.hp = Math.min(100, me.hp + amt); sfx.heal(); fx.burst(me.x, 1, me.z, 0x55ff88, 12, 3);
+      fx.text(a.shout ? a.shout.replace(/\d+/, amt) : `+${amt}`, me.x, 2.6, me.z, '#6fff9a', 0.45);
+      coop.emit('pfx', { k: 'heal', a: [me.x, me.z], amt: me.cls?.heal ? amt * 2 : amt });
     }
     me.cds[i] = a.cd; me.cast = 0.25;
   }
@@ -269,9 +289,12 @@ function createArpg(ctx, cfg) {
     if (me.dead > 0) {
       me.dead -= dt;
       $('dead').style.display = 'flex'; $('dead').innerHTML = `${cfg.deathText}<br>Resurrecting in ${Math.ceil(me.dead)}…`;
-      if (me.dead <= 0) { me.hp = 100; me.x = cfg.spawn[0]; me.z = cfg.spawn[1]; $('dead').style.display = 'none'; }
+      if (me.dead <= 0) { const rs = cfg.respawn?.(s.ph) || cfg.spawn; me.hp = 100; me.x = rs[0]; me.z = rs[1]; $('dead').style.display = 'none'; }
     } else {
-      const m = input.move;
+      const frozen = cfg.classes && !me.cls;
+      if (frozen) for (let i = 0; i < cfg.classes.length; i++) if (input.hit('w' + (i + 1))) pickClass(i);
+      const m = frozen ? { x: 0, y: 0 } : input.move;
+      if (cfg.mount && !frozen && input.hit('mount')) { if (s.ph < cfg.mount.ph) ui.toast('🔒 You have no mount yet'); else if (me.lastHurt < 3) ui.toast('Cannot mount in combat'); else { me.mt = !me.mt; sfx.boost(); } }
       const fxv = -Math.sin(camYaw), fzv = -Math.cos(camYaw), rx = Math.cos(camYaw), rz = -Math.sin(camYaw);
       const vx = fxv * m.y + rx * m.x, vz = fzv * m.y + rz * m.x;
       if (d4 && input.hit('dodge') && me.dodgeCd <= 0) {
@@ -281,18 +304,30 @@ function createArpg(ctx, cfg) {
       if (me.dash > 0) { me.dash -= dt; me.x += me.dvx * 30 * dt; me.z += me.dvz * 30 * dt; moving = true; }
       else if (Math.hypot(vx, vz) > 0.1) {
         if (me.casting) { me.casting = null; ui.toast('<span style="color:#f66">Interrupted</span>'); }
-        me.x += vx * 7.5 * dt; me.z += vz * 7.5 * dt; moving = true;
+        const spd = me.mt ? 16 : 7.5; me.x += vx * spd * dt; me.z += vz * spd * dt; moving = true;
         if (me.cast <= 0) me.r = angLerp(me.r, Math.atan2(vx, vz), Math.min(1, dt * 12));
       }
       collide(me, 0.45, boxes);
       me.x = clamp(me.x, cfg.bounds[0], cfg.bounds[1]); me.z = clamp(me.z, cfg.bounds[2], cfg.bounds[3]);
       me.lastHurt += dt; if (me.lastHurt > 5 && me.hp < 100) me.hp = Math.min(100, me.hp + 6 * dt);
-      if (input.down('a1')) useAbility(0);
-      for (let i = 1; i < 4; i++) if (input.hit('a' + (i + 1))) useAbility(i);
+      if (!frozen) { if (input.down('a1')) useAbility(0);
+      for (let i = 1; i < 4; i++) if (input.hit('a' + (i + 1))) useAbility(i); }
     }
     clockT += dt;
     me.cast -= dt; me.iframe -= dt; me.dodgeCd -= dt; manaWarn -= dt;
-    if (wow) me.mana = Math.min(100, me.mana + 7 * dt);
+    if (wow) me.mana = Math.min(100, me.mana + (cfg.manaRegen ?? 7) * dt);
+    for (const g of gates) {
+      if (!g.open && s.ph >= g.ph) { g.open = true; const bi = boxes.indexOf(g.box); if (bi >= 0) boxes.splice(bi, 1); if (lastPh >= 0) { sfx.boom(); ui.toast(`<b>${g.name}</b> grinds open`); } }
+      if (g.open && g.mesh.position.y > -g.h) g.mesh.position.y -= dt * 3;
+    }
+    for (const n of nodes) {
+      if (n.off > 0) { n.off -= dt; n.m.visible = n.off <= 0; continue; }
+      n.m.rotation.y += dt * 2; n.m.position.y = 0.2 + Math.sin(clockT * 2 + n.x) * 0.15;
+      if (me.dead <= 0 && me.mana < 100 && Math.hypot(n.x - me.x, n.z - me.z) < 1.8) { n.off = 25; n.m.visible = false; me.mana = Math.min(100, me.mana + 35); sfx.pickup(); fx.text(`+35 ${MN}`, me.x, 2.8, me.z, '#7fe8ff', 0.45); }
+    }
+    if (cfg.zoneAt) { const z = cfg.zoneAt(me.z); if (z !== zoneName) { zoneName = z; ui.banner(`${z}<small>New zone discovered</small>`, 2200); sfx.quest(); gainXp(40); } }
+    for (let i = 0; i < cfg.abilities.length; i++) { const a = cfg.abilities[i]; if (a.unlock && a.unlock <= s.ph && unlocked < a.unlock && lastPh >= 0 && lastPh < a.unlock) { ui.toast(`<b>New spell learned:</b> ${a.icon} ${a.name}`); sfx.win(); } }
+    unlocked = s.ph;
     if (me.casting) {
       me.casting.t -= dt; me.cast = 0.2;
       if (me.dead > 0) me.casting = null;
@@ -329,12 +364,13 @@ function createArpg(ctx, cfg) {
     }
     for (let i = 0; i < 4; i++) {
       me.cds[i] = Math.max(0, me.cds[i] - dt);
-      const pct = (me.cds[i] / cfg.abilities[i].cd) * 100;
+      const pct = cfg.abilities[i].unlock > s.ph ? 100 : (me.cds[i] / cfg.abilities[i].cd) * 100;
       $('cd' + i).style.height = pct + '%';
       const tb = input.touchRoot.querySelector(`[data-id=a${i + 1}]`); if (tb && i > 0) tb.style.opacity = pct > 0 ? 0.35 : 1;
     }
-    body.position.set(me.x, 0, me.z); body.rotation.y = me.r; body.visible = me.dead <= 0;
-    animDude(body, dt, moving, me.cast > 0);
+    body.position.set(me.x, me.mt ? 1.0 : 0, me.z); body.rotation.y = me.r; body.visible = me.dead <= 0;
+    animDude(body, dt, moving && !me.mt, me.cast > 0);
+    if (mountObj) { mountObj.visible = me.mt && me.dead <= 0; mountObj.position.set(me.x, 0, me.z); mountObj.rotation.y = me.r; }
 
     // camera
     const D = iso ? 25 : 8.5;
@@ -363,13 +399,13 @@ function createArpg(ctx, cfg) {
     // objective + beacon
     const at = phase?.at && (typeof phase.at === 'function' ? phase.at(api) : phase.at);
     beacon.visible = !!at; if (at) beacon.position.set(at[0], 20, at[1]);
-    $('obj').innerHTML = !coop.ready ? 'Syncing with party…' : phase ? `${phase.text(api)}<small>${cfg.zone} · party of ${1 + coop.avatars.size}</small>` : 'Victory!';
+    $('obj').innerHTML = !coop.ready ? 'Syncing with party…' : phase ? `${phase.text(api)}<small>${zoneName} · party of ${1 + coop.avatars.size}</small>` : 'Victory!';
     if (s.ph !== lastPh) { if (lastPh >= 0 && phase?.banner) { ui.banner(phase.banner); sfx.quest(); } lastPh = s.ph; }
 
     // frames
     $('hpb').style.width = me.hp + '%'; $('globe').style.height = me.hp + '%';
     $('xpb').style.width = (me.xp / 150) * 100 + '%'; $('xpt').textContent = `Level ${me.lvl} · ${Math.round(me.bonus * 100)}% damage`;
-    $('cls').textContent = cfg.className.replace(/Lvl \d+/, 'Lvl ' + me.lvl);
+    $('cls').textContent = (me.cls ? 'Lvl 60 ' + me.cls.name : cfg.className).replace(/Lvl \d+/, 'Lvl ' + me.lvl);
     if (wow) {
       $('mpb').style.width = me.mana + '%';
       if (phase) qText[s.ph] = phase.text(api);
@@ -386,7 +422,7 @@ function createArpg(ctx, cfg) {
     if (s.ph >= cfg.phases.length && !won && rollT <= 0) { won = true; ui.banner(cfg.winText, 4000); ctx.win(); }
   }
 
-  return { scene, camera, update, look: cfg.look, me, drops, dispose() { coop.dispose(); music(null); } };
+  return { scene, camera, update, look: cfg.look, me, drops, coop, dispose() { coop.dispose(); music(null); } };
 }
 
 // =====================================================================
@@ -419,54 +455,123 @@ function tree(scene, boxes, x, z, s = 1) {
   scene.add(t, l, l2); boxes.push({ x0: x - 0.5, x1: x + 0.5, z0: z - 0.5, z1: z + 0.5, h: 5 });
 }
 
+function terracotta() {
+  const g = makeDude({ skin: 0xb5764a, shirt: 0xa5623a, pants: 0x8a5230, hair: 0x7a4426 });
+  g.add(box(0.14, 0.14, 0.14, 0x7a4426, { y: 1.98 })); g.userData.armR.add(box(0.05, 1.5, 0.05, 0x5a3a20, { y: -0.5, z: 0.2 }));
+  return g;
+}
+function generalTso() {
+  const g = chicken();
+  const hat = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.3, 12), new THREE.MeshStandardMaterial({ color: 0xc8a020, metalness: 0.7, roughness: 0.3 })); hat.position.set(0, 1.68, 0.5);
+  g.add(hat, box(0.9, 0.5, 0.06, 0xb01818, { y: 0.9, z: -0.72 })); g.scale.setScalar(2.2);
+  return g;
+}
+function cybertruck() {
+  const g = new THREE.Group();
+  const shape = new THREE.Shape([[-2.2, 0.35], [-2.2, 1.0], [-0.4, 1.6], [2.2, 1.05], [2.2, 0.35]].map(([x, y]) => new THREE.Vector2(x, y)));
+  const b = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 1.7, bevelEnabled: false }), new THREE.MeshStandardMaterial({ color: 0xb8bcc2, metalness: 0.85, roughness: 0.3 }));
+  b.rotation.y = -Math.PI / 2; b.position.set(0.85, 0, 0); g.add(b);
+  for (const [x, z] of [[-0.9, 1.4], [0.9, 1.4], [-0.9, -1.4], [0.9, -1.4]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.3, 12), new THREE.MeshStandardMaterial({ color: 0x111111 })); w.rotation.z = Math.PI / 2; w.position.set(x, 0.42, z); g.add(w); }
+  g.add(box(1.6, 0.06, 0.05, 0xffffff, { y: 1.02, z: 2.2, emissive: 0xffffff, glow: 2 }), box(1.6, 0.06, 0.05, 0xff2020, { y: 1.02, z: -2.2, emissive: 0xff2020, glow: 2 }));
+  return g;
+}
+
 export function createWow(ctx) {
   return createArpg(ctx, {
-    id: 'wow', look: { bloom: [0.22, 0.45, 1.0], exposure: 0.72, vignette: 0.75, shadowRange: 45 }, cam: 'tps', skin: 'wow', music: 'wow', className: 'Lvl 60 Boba Mage', zone: 'Tapioca Fields',
-    intro: 'WORLD OF BOBACRAFT<small>Find Linus. He has a quest (and a sponsor).</small>',
-    winText: 'RAID CLEARED<small>The Boba Kraken drops epic loot…</small>',
-    deathText: 'YOU HAVE DIED', spawn: [0, 12], bounds: [-58, 58, -98, 30],
-    loot: ['[Tapioca Pearl]', '[LTT Screwdriver]', '[Dropped RTX 5090]', '[Brown Sugar Syrup]', '[Thermal Paste]', '[Slightly Used Water Bottle]', '[Wide Straw of Power]'],
+    id: 'wow', look: { bloom: [0.22, 0.45, 1.0], exposure: 0.72, vignette: 0.75, shadowRange: 45 }, cam: 'tps', skin: 'wow', music: 'wow', className: 'Lvl 60 Adventurer', zone: 'Tapioca Fields',
+    intro: 'WORLD OF BOBACRAFT<small>The Journey to China. Pick a class, then find Linus.</small>',
+    winText: 'WELCOME TO CHINA<small>The gate opens. The packing list is yours.</small>',
+    deathText: 'YOU HAVE DIED', spawn: [0, 12], bounds: [-40, 40, -262, 30],
+    manaName: 'insulin', manaStart: 50, manaRegen: 0.8, manaKill: 12,
+    zoneAt: (z) => (z > -60 ? 'Tapioca Fields' : z > -160 ? 'The Great Wall' : 'Gates of China'),
+    respawn: (ph) => (ph < 3 ? [0, 12] : ph < 5 ? [0, -68] : [0, -168]),
+    classes: [
+      { icon: '🛡️', name: 'Tofu Tank', color: 0x8a8f98, take: 0.55, dmg: 0.9, taunt: true, desc: 'Takes 45% less damage. Nova taunts enemies onto you.' },
+      { icon: '💚', name: 'Boba Priest', color: 0xf2e6c8, heal: 1.6, dmg: 0.85, desc: 'Heals are 60% stronger and fully heal nearby allies.' },
+      { icon: '🔮', name: 'Insulin Mage', color: 0x6a3fb8, dmg: 1.35, take: 1.15, desc: '+35% damage, a bit squishy.' },
+    ],
+    mount: { ph: 4, make: cybertruck },
+    loot: ['[Tapioca Pearl]', '[LTT Screwdriver]', '[Dropped RTX 5090]', '[Brown Sugar Syrup]', '[Thermal Paste]', '[Slightly Used Water Bottle]', '[Wide Straw of Power]', '[Fortune Cookie]', '[Counterfeit AirPods]'],
     lootColor: '#a335ee', aoeColor: 0x6b3a1a, beaconColor: 0xffe14a,
     chatter: [
       '<span style="color:#ffc0c0">[2. Trade] Linus: WTS [Slightly Used Water Bottle] lttstore.com</span>',
       '<span style="color:#ffc0c0">[1. General] Elonmusk: anyone seen Mankrik\'s wife? asking for a rocket</span>',
       '<span style="color:#ffc0c0">[2. Trade] Colonel: WTS 11 [Herbs] and [Spices], no lowballers</span>',
-      '<span style="color:#ffc0c0">[4. LookingForGroup] Takumi: LFM Boba Kraken, need 1 healer, have tofu</span>',
+      '<span style="color:#ffc0c0">[4. LookingForGroup] Takumi: LFM Gates of China, need 1 healer, have tofu</span>',
       '<span style="color:#ffc0c0">[1. General] Gordon: this boba is RAW</span>',
       '<span style="color:#40ff40">[Guild] Bryan: is the bucks weekend BoP or BoE?</span>',
       '<span style="color:#ffc0c0">[2. Trade] Elonmusk: WTB [Twitter] 44b gold, pst</span>',
+      '<span style="color:#ffc0c0">[1. General] Bryan: WTB insulin, paying in boba</span>',
       '<span style="color:#ff80ff">[Linus] whispers: speaking of raids, this raid is sponsored by…</span>',
     ],
     build(scene, boxes, gfx) {
-      scene.fog = new THREE.Fog(0xa9c8e0, 90, 380);
+      scene.fog = new THREE.Fog(0xa9c8e0, 80, 300);
       const sd = gfx.sky(scene, { elevation: 22, azimuth: 150, turbidity: 3, rayleigh: 1.1, envIntensity: 0.6 });
       scene.add(new THREE.HemisphereLight(0xcfe6ff, 0x4a7a3a, 0.5));
       const sun = new THREE.DirectionalLight(0xffd9a0, 3.2); sun.position.copy(sd).multiplyScalar(80); scene.add(sun);
       this.tick = motes(scene, { count: 220, range: 24, height: 6, color: 0xfff2a0, size: 0.1, rise: 0.08, drift: 0.6, opacity: 0.7 });
-      const tex = canvasTex(256, 256, (g) => {
-        g.fillStyle = '#4f9e48'; g.fillRect(0, 0, 256, 256);
-        for (let i = 0; i < 1400; i++) { g.fillStyle = `rgba(${rand(30, 90) | 0},${rand(120, 190) | 0},${rand(30, 80) | 0},.35)`; g.fillRect(rand(0, 256), rand(0, 256), 2, rand(2, 6)); }
-      });
-      tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(60, 60);
-      const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshStandardMaterial({ map: tex, normalMap: (() => { const n = noiseNormal(256, 12, 4, 4); n.repeat.set(60, 60); return n; })(), roughness: 0.95 })); ground.rotation.x = -Math.PI / 2; scene.add(ground);
-      const path = new THREE.Mesh(new THREE.PlaneGeometry(5, 110), new THREE.MeshLambertMaterial({ color: 0xc9a86a })); path.rotation.x = -Math.PI / 2; path.position.set(0, 0.02, -35); scene.add(path);
+      const tex = canvasTex(256, 256, (g) => { g.fillStyle = '#4f9a3c'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 900; i++) { g.fillStyle = ['#58a844', '#468a35', '#62b34c'][i % 3]; g.fillRect(Math.random() * 256, Math.random() * 256, 3, 3); } });
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(70, 70);
+      const nrm = () => { const n = noiseNormal(256, 12, 4, 4); n.repeat.set(30, 30); return n; };
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), new THREE.MeshStandardMaterial({ map: tex, normalMap: (() => { const n = nrm(); n.repeat.set(70, 70); return n; })(), roughness: 0.95 })); ground.rotation.x = -Math.PI / 2; ground.position.z = -110; scene.add(ground);
+      const flat = (w, d, x, z, color, y = 0.02, extra = {}) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ color, roughness: 0.95, ...extra })); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); scene.add(m); return m; };
+      flat(100, 100, 0, -110, 0xa89a78, 0.015, { normalMap: nrm() }); // rocky pass
+      flat(100, 104, 0, -212, 0x7a3028, 0.015, { normalMap: nrm() }); // red paving
+      flat(5, 296, 0, -116, 0xc9a86a, 0.03);
       let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-      for (let i = 0; i < 90; i++) {
-        const x = (rnd() - 0.5) * 130, z = 35 - rnd() * 145;
-        if (Math.abs(x) < 6 || (Math.hypot(x, z + 78) < 24) || (Math.abs(x) < 34 && z < -14 && z > -52 && rnd() < 0.75)) continue;
+      for (let i = 0; i < 110; i++) {
+        const x = (rnd() - 0.5) * 100, z = 35 - rnd() * 92;
+        if (Math.abs(x) < 6 || (Math.abs(x) < 26 && z < -14 && z > -52 && rnd() < 0.75) || z < -55) continue;
         tree(scene, boxes, x, z, 0.8 + rnd() * 0.8);
       }
-      // Raid arena
-      const arena = new THREE.Mesh(new THREE.CircleGeometry(20, 40), new THREE.MeshLambertMaterial({ color: 0x8a8a96 })); arena.rotation.x = -Math.PI / 2; arena.position.set(0, 0.03, -78); scene.add(arena);
-      for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2 + 0.26; if (Math.abs(Math.sin(a)) > 0.96 && Math.cos(a) < 0.3 && Math.sin(a) > 0) continue; wall(scene, boxes, Math.cos(a) * 21, -78 + Math.sin(a) * 21, 1.6, 1.6, 6, 0x777788); }
-      // Colonel's Tavern
+      // rocks and bamboo in the pass
+      for (let i = 0; i < 40; i++) {
+        const x = (rnd() - 0.5) * 84, z = -66 - rnd() * 88; if (Math.abs(x) < 7) continue;
+        if (i % 2) { const r = new THREE.Mesh(new THREE.DodecahedronGeometry(1 + rnd() * 1.6), new THREE.MeshStandardMaterial({ color: 0x8a8478, roughness: 1, flatShading: true })); r.position.set(x, 0.6, z); scene.add(r); boxes.push({ x0: x - 1, x1: x + 1, z0: z - 1, z1: z + 1, h: 2 }); }
+        else for (let k = 0; k < 4; k++) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 7, 6), new THREE.MeshStandardMaterial({ color: 0x5aa03a, roughness: 0.6 })); b.position.set(x + rnd() * 1.4, 3.5, z + rnd() * 1.4); b.rotation.z = (rnd() - 0.5) * 0.12; scene.add(b); }
+      }
+      // walls with gates
+      const gates = [];
+      const barrier = (z, color, h, name, ph, crenel) => {
+        for (const sx of [-1, 1]) {
+          wall(scene, boxes, sx * 26, z, 44, 3, h, color);
+          wall(scene, boxes, sx * 5.2, z, 2.6, 4.2, h + 3, color);
+          if (crenel) for (let x = 8; x < 48; x += 3) scene.add(box(1.5, 1, 3, color, { x: sx * x, y: h + 0.5, z }));
+          const roof = new THREE.Mesh(new THREE.ConeGeometry(2.8, 2, 4), new THREE.MeshStandardMaterial({ color: 0x8a1c14, roughness: 0.6 })); roof.position.set(sx * 5.2, h + 4, z); roof.rotation.y = Math.PI / 4; scene.add(roof);
+        }
+        const mesh = box(7.8, h, 1, 0x5a3418, { y: h / 2, z }); scene.add(mesh);
+        for (const sx of [-1.9, 1.9]) mesh.add(box(0.5, 0.5, 0.3, 0xd8a020, { x: sx, z: 0.55, emissive: 0x6a4a00 }));
+        const bx = { x0: -4, x1: 4, z0: z - 0.6, z1: z + 0.6, h };
+        boxes.push(bx); gates.push({ mesh, box: bx, ph, h: h + 1, name });
+        const lbl = textSprite(name, { size: 0.8, color: '#ffe14a' }); lbl.position.set(0, h + 5.5, z); scene.add(lbl);
+      };
+      barrier(-60, 0x9a7a52, 5, 'The Sugar Gate', 3, false);
+      barrier(-160, 0x9a9488, 8, 'The Great Wall', 5, true);
+      // insulin nodes along the road
+      const nodes = [[4, -10], [-5, -22], [9, -38], [-9, -46], [3, -57], [-4, -78], [6, -96], [-7, -118], [5, -138], [-3, -155], [4, -176], [-12, -200], [12, -200], [-12, -226], [12, -226], [0, -190]].map(([x, z]) => {
+        const m = new THREE.Group();
+        const v = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.6, 10), new THREE.MeshStandardMaterial({ color: 0x7fe8ff, emissive: 0x30c8ff, emissiveIntensity: 2.2, roughness: 0.15, transparent: true, opacity: 0.9 })); v.position.y = 0.7; v.rotation.z = 0.5;
+        const cap = box(0.2, 0.14, 0.2, 0xff7a20, { y: 0.98, x: -0.16 }); cap.rotation.z = 0.5;
+        const sp = emojiSprite('💉', 0.5); sp.position.y = 1.6; m.add(v, cap, sp); m.position.set(x, 0.2, z); scene.add(m);
+        return { m, x, z, off: 0 };
+      });
+      // Raid arena + Gate of China
+      const arena = new THREE.Mesh(new THREE.CircleGeometry(20, 40), new THREE.MeshStandardMaterial({ color: 0x8a8a96, roughness: 0.8 })); arena.rotation.x = -Math.PI / 2; arena.position.set(0, 0.035, -215); scene.add(arena);
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2 + 0.26; if (Math.abs(Math.cos(a)) < 0.3) continue;
+        wall(scene, boxes, Math.cos(a) * 21, -215 + Math.sin(a) * 21, 1.2, 1.2, 5, 0xb01818);
+        const lan = new THREE.Mesh(new THREE.SphereGeometry(0.7, 12, 10), new THREE.MeshStandardMaterial({ color: 0xff3020, emissive: 0xff2010, emissiveIntensity: 2 })); lan.scale.y = 1.2; lan.position.set(Math.cos(a) * 21, 6, -215 + Math.sin(a) * 21); scene.add(lan);
+      }
+      for (const sx of [-1, 1]) { wall(scene, boxes, sx * 9, -250, 2.4, 2.4, 14, 0xb01818); wall(scene, boxes, sx * 28, -250, 36, 3, 9, 0xb01818); }
+      scene.add(box(30, 1.6, 5, 0xd8a020, { y: 14.8, z: -250, emissive: 0x4a3000 }), box(24, 1.2, 4, 0x8a1c14, { y: 16.4, z: -250 }), box(34, 0.6, 6.5, 0x1c7a4a, { y: 17.3, z: -250 }));
+      const door = box(15.6, 13, 0.8, 0x7a1210, { y: 6.5, z: -250.5 }); scene.add(door); boxes.push({ x0: -8, x1: 8, z0: -251, z1: -250, h: 13 });
+      const cn = textSprite('中国 · CHINA', { size: 2.2, color: '#ffe14a' }); cn.position.set(0, 12, -249); scene.add(cn);
+      // Colonel's Tavern + Elon's camp
       wall(scene, boxes, 14, 6, 9, 7, 4.5, 0xf2e6d0); const roof = new THREE.Mesh(new THREE.ConeGeometry(7.5, 3.5, 4), new THREE.MeshLambertMaterial({ color: 0xd5121a })); roof.position.set(14, 6.2, 6); roof.rotation.y = Math.PI / 4; scene.add(roof);
       const s1 = textSprite("🍗 The Colonel's Tavern", { size: 0.9, color: '#fff' }); s1.position.set(14, 8.6, 6); scene.add(s1);
-      // Tesla mount
-      const shape = new THREE.Shape([[-2.4, 0.4], [-2.4, 1.1], [-0.4, 1.8], [2.4, 1.15], [2.4, 0.4]].map(([x, y]) => new THREE.Vector2(x, y)));
-      const truck = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 1.9, bevelEnabled: false }), new THREE.MeshStandardMaterial({ color: 0xb8bcc2, metalness: 0.8, roughness: 0.35 })); truck.position.set(-12, 0, 8); scene.add(truck);
-      boxes.push({ x0: -14.4, x1: -9.6, z0: 8, z1: 9.9, h: 2 });
-      const s2 = textSprite('Epic Mount (Autopilot not included)', { size: 0.5, color: '#7fd4ff' }); s2.position.set(-12, 3, 9); scene.add(s2);
+      const truck = cybertruck(); truck.position.set(-10, 0, -74); truck.rotation.y = 0.6; scene.add(truck); boxes.push({ x0: -12, x1: -8, z0: -76, z1: -72, h: 2 });
+      const s2 = textSprite('Mount Vendor · Autopilot not included', { size: 0.5, color: '#7fd4ff' }); s2.position.set(-10, 3.2, -74); scene.add(s2);
+      return { gates, nodes };
     },
     makeHero: () => {
       const g = makeDude({ shirt: 0x6a3fb8, pants: 0x3a2a6a, hat: 0x4a2a8a });
@@ -481,26 +586,48 @@ export function createWow(ctx) {
         const t = textSprite('Linus <Tech Tipper>', { size: 0.5, color: '#5cff5c' }); t.position.y = 2.6; g.add(t);
         return g;
       },
+    }, {
+      x: -5, z: -72, r: 0.5, name: 'Elon <Mount Vendor>',
+      make: () => {
+        const g = makeDude({ shirt: 0x111111, pants: 0x1a1a1a, hair: 0x2a1a10 });
+        const t = textSprite('Elon <Mount Vendor>', { size: 0.5, color: '#5cff5c' }); t.position.y = 2.6; g.add(t);
+        return g;
+      },
+    }, {
+      x: 4, z: -170, r: -0.5, name: 'The Colonel <Customs Officer>',
+      make: () => {
+        const g = makeDude({ shirt: 0xffffff, pants: 0xffffff, hair: 0xf0f0f0, tie: 0x111111 });
+        g.add(box(0.2, 0.12, 0.05, 0xf0f0f0, { y: 1.58, z: 0.22 }));
+        const t = textSprite('The Colonel <Customs Officer>', { size: 0.5, color: '#5cff5c' }); t.position.y = 2.6; g.add(t);
+        return g;
+      },
     }],
     kinds: {
       slime: { name: 'Boba Slime', hp: 55, speed: 3.1, dmg: 6, range: 1.7, rate: 1.3, aggro: 10, color: 0xd9a86c, hop: 0.5, make: slime, radius: 0.8 },
-      kraken: { name: 'Tapi-Oka, the Boba Kraken', hp: 1500, speed: 2.3, dmg: 14, range: 3.6, rate: 1.6, aggro: 32, color: 0xe8c9a0, boss: true, height: 5.6, make: kraken, radius: 1.8, aoe: { every: 4.5, r: 4.2, delay: 1.6, d: 28 }, summon: 'slime' },
+      terra: { name: 'Terracotta Warrior', hp: 90, speed: 3.4, dmg: 9, range: 1.9, rate: 1.4, aggro: 13, color: 0xa5623a, make: terracotta, radius: 0.6 },
+      tso: { name: 'General Tso <Elite>', hp: 520, speed: 3.6, dmg: 13, range: 2.6, rate: 1.3, aggro: 18, color: 0xf2c4b8, named: true, height: 3.6, hop: 0.2, make: generalTso, radius: 1.3 },
+      kraken: { name: 'Tapi-Oka, Guardian of the Gate', hp: 1500, speed: 2.3, dmg: 14, range: 3.6, rate: 1.6, aggro: 32, color: 0xe8c9a0, boss: true, height: 5.6, make: kraken, radius: 1.8, aoe: { every: 4.5, r: 4.2, delay: 1.6, d: 28 }, summon: 'slime' },
     },
     abilities: [
-      { icon: '🧋', name: 'Boba Bolt', type: 'bolt', dmg: 19, cd: 0.42, range: 19, color: 0x9a5a2a },
-      { icon: '💥', name: 'Thermal Paste Nova', type: 'nova', dmg: 32, cd: 6, r: 6.5, color: 0xc0c8d0 },
-      { icon: '💚', name: 'Segue to our Sponsor', type: 'heal', amt: 45, cd: 12, shout: '+45 (sponsored)' },
-      { icon: '📦', name: 'Drop Tip', type: 'big', dmg: 115, cd: 13, range: 22, color: 0xf2601c, shout: 'LINUS DROPPED IT' },
+      { icon: '🧋', name: 'Boba Bolt', type: 'bolt', dmg: 19, cd: 0.42, range: 19, color: 0x9a5a2a, mana: 0 },
+      { icon: '💥', name: 'Thermal Paste Nova', type: 'nova', dmg: 32, cd: 6, r: 6.5, color: 0xc0c8d0, mana: 15, unlock: 3 },
+      { icon: '🥤', name: 'Chug Boba (heals, burns insulin)', type: 'heal', amt: 45, cd: 10, shout: '+45 sugar rush', mana: 25 },
+      { icon: '📦', name: 'Drop Tip', type: 'big', dmg: 115, cd: 13, range: 22, color: 0xf2601c, shout: 'LINUS DROPPED IT', mana: 35, unlock: 5 },
     ],
     phases: [
-      { text: () => '❗ Speak with Linus', at: [3.5, -4], talk: { npc: 0, say: 'Hey! Welcome to Bobacraft. Before the quest, a quick word from our sponsor… kidding. The Boba Slimes up the path stole my tapioca. <i>Bring me 10 Tapioca Pearls</i> and I\'ll tell you what to pack for Bryan\'s bucks.' } },
-      { text: (a) => `Tapioca Pearls: ${Math.min(10, a.kills)}/10`, at: [0, -32], banner: 'QUEST ACCEPTED<small>Slay Boba Slimes for Tapioca Pearls</small>',
-        enter: (a) => a.pack('slime', 12, 0, -32, 22),
-        tick: (a) => { if (a.count('slime') < 5) a.pack('slime', 3, 0, -32, 22); },
-        done: (a) => a.kills >= 10 },
-      { text: () => '❓ Return to Linus', at: [3.5, -4], banner: 'PEARLS COLLECTED<small>Return to Linus</small>', talk: { npc: 0, say: 'Nice, these are barely chewed. Bad news: the packing list got eaten by <i>Tapi-Oka, the Boba Kraken</i>. It\'s in the stone circle at the end of the path. Go drop it. I\'m great at dropping things.' } },
-      { text: () => '☠️ Defeat Tapi-Oka, the Boba Kraken', at: [0, -78], banner: 'RAID BOSS<small>Tapi-Oka awaits in the stone circle. Don\'t stand in the boba.</small>',
-        enter: (a) => { a.spawn('kraken', 0, -80); a.sh.bs = 1; },
+      { text: () => '❗ Speak with Linus', at: [3.5, -4], talk: { npc: 0, say: 'Welcome to Bobacraft! Bryan\'s packing list is locked behind the <i>Gates of China</i>, way up north. Spells here run on <i>insulin</i>, and boba burns through it. The Boba Slimes up the path are carrying vials. <i>Recover 8 Insulin Vials</i> and I\'ll get the Sugar Gate opened.' } },
+      { text: (a) => `Insulin Vials recovered: ${Math.min(8, a.kills)}/8`, at: [0, -32], banner: 'QUEST ACCEPTED<small>Slay Boba Slimes for Insulin Vials. Grab the 💉 on the road to refill.</small>',
+        enter: (a) => a.pack('slime', 11, 0, -32, 18),
+        tick: (a) => { if (a.sh.ph === 1 && a.count('slime') < 5) a.pack('slime', 3, 0, -32, 18); },
+        done: (a) => a.kills >= 8 },
+      { text: () => '❓ Return to Linus', at: [3.5, -4], banner: 'VIALS RECOVERED<small>Return to Linus</small>', talk: { npc: 0, say: 'Barely expired, nice. The Sugar Gate is open and I taught you <i>Thermal Paste Nova</i>. Head north to the Great Wall and find Elon. He sells mounts. Allegedly.' } },
+      { text: () => '❗ Travel north through the Sugar Gate and find Elon', at: [-5, -72], banner: 'THE SUGAR GATE IS OPEN<small>New spell: Thermal Paste Nova. Follow the road north.</small>', talk: { npc: 1, say: 'Walking to China? Not very first-principles. Take a Cybertruck: <i>press M to mount</i>. Full self-driving next year. The pass is held by Terracotta Warriors and their boss, <i>General Tso</i>. Clear them and the Great Wall opens.' } },
+      { text: (a) => `Terracotta Warriors: ${Math.min(8, a.kills)}/8 · ${a.count('tso') ? 'Defeat General Tso' : '✓ General Tso'}`, at: (a) => (a.kills >= 8 ? [0, -146] : [0, -112]), banner: 'MOUNT UNLOCKED: CYBERTRUCK<small>Press M to ride. Clear the pass and defeat General Tso.</small>',
+        enter: (a) => { a.pack('terra', 10, 0, -112, 15); a.spawn('tso', 0, -146); a.sh.ts = 1; },
+        done: (a) => a.sh.ts && a.kills >= 8 && a.count('tso') === 0 },
+      { text: () => '❗ Pass the Great Wall and clear customs with the Colonel', at: [4, -170], banner: 'THE GREAT WALL IS OPEN<small>New spell: Drop Tip. China is just ahead.</small>', talk: { npc: 2, say: 'Anything to declare? Eleven herbs? Spices? Good. One problem: the Gate of China is guarded by <i>Tapi-Oka</i>. Tanks in front, healers behind, and <i>don\'t stand in the boba</i>.' } },
+      { text: () => '☠️ Defeat Tapi-Oka, Guardian of the Gate', at: [0, -215], banner: 'RAID BOSS<small>Tapi-Oka guards the Gate of China. Don\'t stand in the boba.</small>',
+        enter: (a) => { a.spawn('kraken', 0, -218); a.sh.bs = 1; },
         done: (a) => a.sh.bs && a.count('kraken') === 0 },
     ],
   });
