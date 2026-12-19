@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { Coop } from '../coop.js';
 import { isTouch } from '../input.js';
 import { sfx, music } from '../audio.js';
+import { makeViewmodel } from '../guns.js';
+import { animeChar, animAnime, maidDress } from '../anime.js';
 import { noiseNormal, canvasNormal, motes, glowTex } from '../gfx.js';
 import { FX, hdr, box, wall, makeDude, animDude, textSprite, canvasTex, collide, rayBoxes, raySphere, rand, clamp } from '../util.js';
 
@@ -12,9 +14,9 @@ const BOMB = { x: 0, z: -21.5 };
 const START = { x: 0, z: -15 };
 // Counter-Strike economy: start with a pistol, earn cash per kill and per round, buy up.
 const GUNS = {
-  usp: { name: 'USP-S "SECRET RECIPE"', dmg: 30, hs: 75, rate: 0.17, mag: 12, auto: false, reload: 1.1, kick: 0.02, len: 0.5 },
-  ak: { name: 'AK-4.7 "NOT A FLAMETHROWER"', cost: 2700, dmg: 24, hs: 60, rate: 0.1, mag: 30, auto: true, reload: 1.5, kick: 0.012, len: 1 },
-  awp: { name: 'AWP "LUDICROUS LORE"', cost: 4750, dmg: 240, hs: 480, rate: 1.25, mag: 5, auto: false, reload: 2.2, kick: 0.07, len: 1.3, scope: true },
+  usp: { name: 'USP-S "SECRET RECIPE"', dmg: 30, hs: 75, rate: 0.17, mag: 12, auto: false, reload: 1.5, kick: 0.02, len: 0.5 },
+  ak: { name: 'AK-4.7 "NOT A FLAMETHROWER"', cost: 2700, dmg: 24, hs: 60, rate: 0.1, mag: 30, auto: true, reload: 1.9, kick: 0.012, len: 1 },
+  awp: { name: 'AWP "LUDICROUS LORE"', cost: 4750, dmg: 240, hs: 480, rate: 1.25, mag: 5, auto: false, reload: 2.4, kick: 0.07, len: 1.3, scope: true },
 };
 const SHOP = [
   { id: 'ak', label: 'AK-4.7', cost: 2700 }, { id: 'awp', label: 'AWP (right-click scope)', cost: 4750 },
@@ -120,30 +122,8 @@ export function createFps(ctx) {
   const boba = textSprite('🧋 BOBA BRYAN', { size: 1.1, color: '#ff5fa2' }); boba.position.set(-26, 4, -20); scene.add(boba);
 
   // ----- viewmodel -----
-  const gun = new THREE.Group();
-  {
-    const steel = { roughness: 0.35, metalness: 0.9 }, wood = { roughness: 0.55, metalness: 0.05 };
-    const cyl = (r, l, c, o, x, y, z) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 14), new THREE.MeshStandardMaterial({ color: c, ...o })); m.rotation.x = Math.PI / 2; m.position.set(x, y, z); return m; };
-    gun.add(box(0.062, 0.085, 0.42, 0x1c1f24, { z: -0.02, ...steel }), box(0.05, 0.03, 0.36, 0x2a2e35, { y: 0.055, z: -0.04, ...steel }),
-      box(0.058, 0.075, 0.26, 0x6b3f1c, { y: -0.005, z: -0.34, ...wood }), cyl(0.014, 0.42, 0x14161a, steel, 0, 0.012, -0.62), cyl(0.011, 0.3, 0x14161a, steel, 0, 0.05, -0.4),
-      cyl(0.021, 0.07, 0x101114, steel, 0, 0.012, -0.84), box(0.012, 0.05, 0.012, 0x14161a, { y: 0.05, z: -0.76, ...steel }), box(0.03, 0.03, 0.02, 0x14161a, { y: 0.085, z: 0.02, ...steel }),
-      box(0.056, 0.1, 0.3, 0x6b3f1c, { y: -0.035, z: 0.33, ...wood }), box(0.05, 0.15, 0.07, 0x5a3416, { y: -0.11, z: 0.12, ...wood }));
-    const grip = gun.children[gun.children.length - 1]; grip.rotation.x = -0.3;
-    const stock = gun.children[gun.children.length - 2]; stock.rotation.x = 0.1;
-    const mag = box(0.045, 0.22, 0.085, 0x23262c, { y: -0.14, z: -0.1, ...steel }); mag.rotation.x = 0.35; gun.add(mag);
-    // hands
-    const skin = new THREE.MeshStandardMaterial({ color: 0xe8b890, roughness: 0.6 }), sleeve = new THREE.MeshStandardMaterial({ color: 0x2f4a36, roughness: 0.9 });
-    const h1 = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 10), skin); h1.position.set(0, -0.1, 0.12); h1.scale.set(1, 1.1, 1.2);
-    const a1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.036, 0.4, 4, 10), sleeve); a1.position.set(0.05, -0.22, 0.36); a1.rotation.set(1.2, 0, -0.2);
-    const h2 = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 10), skin); h2.position.set(-0.01, -0.05, -0.34); h2.scale.set(1.1, 0.9, 1.3);
-    const a2 = new THREE.Mesh(new THREE.CapsuleGeometry(0.034, 0.5, 4, 10), sleeve); a2.position.set(-0.13, -0.2, -0.14); a2.rotation.set(1.2, 0, 0.6);
-    gun.add(h1, a1, h2);
-    gun.traverse((o) => { o.userData.noShadow = 1; });
-  }
-  const flash = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.3), new THREE.MeshBasicMaterial({ color: hdr(0xffc050, 6), map: glowTex(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
-  flash.position.set(0, 0.012, -0.92); flash.scale.setScalar(1.6);
-  const flashL = new THREE.PointLight(0xffb040, 0, 14); flashL.position.set(0, 0.05, -1); gun.add(flashL); gun.add(flash);
-  gun.scale.set(0.6, 0.6, 0.33); camera.add(gun);
+  const vm = makeViewmodel(), gun = vm.root; camera.add(gun);
+  vm.onEvent = (n) => { if (n === 'magin') pitchKick += 0.012; sfx[n]?.(); };
 
   // ----- HUD -----
   ui.hud.className = 'cs';
@@ -167,7 +147,7 @@ export function createFps(ctx) {
   function equip(id) {
     if (!(id in me.owned) || me.gun === id) return;
     me.owned[me.gun] = me.ammo; me.gun = id; me.ammo = me.owned[id]; me.reload = 0; me.cd = 0.35; me.scoped = false; sfx.reload();
-    const L = GUNS[id].len; gun.scale.set(0.6, 0.6, 0.6 * (id === 'usp' ? 0.55 : L));
+    vm.equip(id);
   }
   function buy(i) {
     const it = SHOP[i]; if (!it) return;
@@ -187,7 +167,7 @@ export function createFps(ctx) {
   const coop = new Coop(ctx, 'fps', scene, {
     makeEnemy(e) {
       const boss = e.k === 'boss', hc = boss ? 0xf4f4ff : HAIR[e.id % HAIR.length];
-      const g = makeDude({ shirt: 0x16161e, pants: 0xfafafa, hair: hc, skin: 0xffdcc8, scale: boss ? 1.45 : 1 });
+      const g = makeDude({ shirt: 0x16161e, pants: 0xfafafa, hair: hc, skin: 0xffdcc8, scale: 1 });
       const M = (c, x = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, ...x });
       const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
       const hm = M(hc, { roughness: 0.5 }), white = M(0xffffff), black = M(0x16161e);
@@ -210,15 +190,17 @@ export function createFps(ctx) {
       const fr = add(new THREE.SphereGeometry(0.25, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.32), hm, 0, 1.71, 0.03); fr.rotation.x = 0.35; // fringe
       const mic = add(new THREE.BoxGeometry(0.02, 0.02, 0.2), black, 0.2, 1.62, 0.12); mic.rotation.y = -0.5;
       const kb = box(0.12, 0.5, 0.16, 0x222230, { y: -0.6, z: 0.18 }); kb.add(box(0.13, 0.4, 0.04, 0xff3ad8, { z: 0.09, emissive: 0xff3ad8, glow: 1.5 })); g.userData.armR.add(kb); // RGB blaster
-      const t = textSprite(boss ? 'HEAD MAID' : ['uwu', 'nya~', 'gg ez', 'senpai!', 'owo'][e.id % 5], { size: boss ? 0.42 : 0.3, color: boss ? '#ff6ab0' : '#ffc0e0' }); t.position.y = 2.4; g.add(t);
-      return g;
+      const t = textSprite(boss ? 'HEAD MAID' : ['uwu', 'nya~', 'gg ez', 'senpai!', 'owo'][e.id % 5], { size: boss ? 0.42 : 0.3, color: boss ? '#ff6ab0' : '#ffc0e0' }); t.position.y = 2.4;
+      const out = animeChar({ model: boss ? 'maid_b' : 'maid_a', height: 1.86, fallback: g, dress: maidDress(hc), tint: { Tops: 0x2c2c36, Hair: new THREE.Color(hc).multiplyScalar(2.2) } });
+      out.add(t);
+      return out;
     },
     makeAvatar(p) {
       const g = makeDude({ shirt: 0x2b5fb8, pants: 0x23304a, hat: 0x1c2c4c });
       const t = textSprite(p.n || '?', { size: 0.42, color: '#8fd0ff' }); t.position.y = 2.45; g.add(t);
       return g;
     },
-    animEnemy(e, dt) { animDude(e.obj, dt, e.moving, 1); e.obj.scale.setScalar((e.k === 'boss' ? 1.5 : 1) * (e.flash > 0 ? 1.12 : 1)); },
+    animEnemy(e, dt) { e.aimT = Math.max(0, (e.aimT || 0) - dt); if (!animAnime(e.obj, dt, { moving: e.moving, aim: e.aimT > 0 || !e.moving ? 1 : 0.35 })) animDude(e.obj.userData.fallback, dt, e.moving, 1); e.obj.scale.setScalar((e.k === 'boss' ? 1.5 : 1) * (e.flash > 0 ? 1.12 : 1)); },
     animAvatar(a, p, dt, moving) { animDude(a.obj, dt, moving, 1); },
     onDie(m) {
       fx.burst(m.x, 1.2, m.z, 0xff7ab8, 18, 5); fx.text(['rage quit', 'lagging!!', 'reported', 'kyaa~'][(Math.random() * 4) | 0], m.x, 2.2, m.z, '#ff9ad0', 0.5);
@@ -239,6 +221,7 @@ export function createFps(ctx) {
   coop.on('pdead', (m) => ui.toast(`Gamer Maid ︻╦╤─ <b>${m.n}</b>`));
   coop.on('eshot', (m) => {
     const e = coop.ents.get(m.id); if (!e) return;
+    e.aimT = 0.7;
     const a = new THREE.Vector3(e.x, 1.4, e.z);
     const b = new THREE.Vector3(m.x + rand(-0.5, 0.5), 1.2 + rand(-0.4, 0.5), m.z + rand(-0.5, 0.5));
     fx.beam(a, b, 0xff5ad8, 0.07, 0.03);
@@ -332,9 +315,9 @@ export function createFps(ctx) {
   function shoot(tg) {
     const G = GUNS[me.gun];
     me.cd = G.rate; me.ammo--; recoil = 1; sfx.shot(); if (G.scope) { sfx.boom(); me.scoped = false; }
-    flash.material.opacity = 1; flash.rotation.z = rand(0, 6);
+    vm.fire();
     const end = new THREE.Vector3(me.x, me.y + 1.6, me.z).addScaledVector(dir, tg.t);
-    const muzzle = new THREE.Vector3(0, 0.02, -0.7); gun.localToWorld(muzzle);
+    const muzzle = vm.muzzle();
     fx.beam(muzzle, end, 0xfff0a0, 0.05, 0.02);
     coop.emit('pshot', { a: [me.x, me.y + 1.3, me.z].map((v) => +v.toFixed(1)), b: end.toArray().map((v) => +v.toFixed(1)) });
     if (tg.e) {
@@ -383,7 +366,7 @@ export function createFps(ctx) {
         ui.toast('Fire in the hole!'); sfx.reload();
       }
       if (me.reload > 0) { me.reload -= dt; if (me.reload <= 0) me.ammo = G.mag; }
-      else if ((input.hit('reload') && me.ammo < G.mag) || me.ammo <= 0) { me.reload = G.reload; me.scoped = false; sfx.reload(); }
+      else if ((input.hit('reload') && me.ammo < G.mag) || me.ammo <= 0) { me.reload = G.reload; me.scoped = false; }
       else if (me.cd <= 0 && !won && !buyOpen) {
         const tg = aimTarget();
         if (G.auto ? input.down('fire') : input.hit('fire') || (isTouch && input.down('fire'))) shoot(tg);
@@ -412,9 +395,8 @@ export function createFps(ctx) {
     pitchKick *= 0.8; recoil = Math.max(0, recoil - dt * 9);
     camera.position.set(me.x, me.y + 1.6 + Math.sin(bobT) * 0.035 - (me.dead > 0 ? 1.2 : 0), me.z);
     camera.rotation.set(me.pitch + pitchKick, me.yaw, 0);
-    gun.position.set(0.17 + Math.cos(bobT * 0.5) * 0.006, -0.17 + Math.sin(bobT) * 0.006 - (me.reload > 0 ? 0.14 : 0), -0.42 + recoil * 0.04);
-    gun.rotation.x = recoil * 0.06 - (me.reload > 0 ? 0.6 : 0);
-    flash.material.opacity = Math.max(0, flash.material.opacity - dt * 14); flashL.intensity = flash.material.opacity * 30;
+    gun.position.set(0.17 + Math.cos(bobT * 0.5) * 0.006, -0.17 + Math.sin(bobT) * 0.006, -0.42 + recoil * 0.04);
+    gun.rotation.x = recoil * 0.06; vm.update(dt, me.reload > 0 ? 1 - me.reload / GUNS[me.gun].reload : -1);
     dust(dt, me.x, me.z);
 
     // shared state → HUD
@@ -441,5 +423,5 @@ export function createFps(ctx) {
     }
   }
 
-  return { scene, camera, update, look: { bloom: [0.18, 0.4, 1.05], exposure: 0.7, vignette: 0.8, shadowRange: 42, shadowAhead: 18 }, me, coop, dispose() { coop.dispose(); music(null); } };
+  return { scene, camera, update, look: { bloom: [0.18, 0.4, 1.05], exposure: 0.7, vignette: 0.8, shadowRange: 42, shadowAhead: 18 }, me, coop, vm, dispose() { coop.dispose(); music(null); } };
 }
