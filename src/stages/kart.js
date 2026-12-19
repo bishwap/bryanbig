@@ -226,13 +226,13 @@ export function createKart(ctx) {
     const tex = canvasTex(64, 64, (g) => { g.fillStyle = '#e82127'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#fff'; g.font = 'bold 50px sans-serif'; g.textAlign = 'center'; g.fillText('⚡', 32, 50); });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 7), new THREE.MeshBasicMaterial({ map: tex })); m.rotation.x = -Math.PI / 2; m.rotation.z = -p.h + Math.PI; m.rotation.order = 'YXZ'; m.rotation.set(-Math.PI / 2, p.h, 0);
     m.position.set(p.x, p.y + 0.06, p.z); scene.add(m);
-    return { x: p.x, z: p.z };
+    return { x: p.x, y: p.y, z: p.z };
   });
   const boxes = [];
   const qTex = canvasTex(64, 64, (g) => { g.fillStyle = '#ffb21e'; g.fillRect(0, 0, 64, 64); g.strokeStyle = '#fff'; g.lineWidth = 6; g.strokeRect(3, 3, 58, 58); g.fillStyle = '#fff'; g.font = 'bold 46px sans-serif'; g.textAlign = 'center'; g.fillText('?', 32, 48); });
   for (const f of [0.08, 0.3, 0.48, 0.68, 0.84]) for (const lat of [-3.6, 0, 3.6]) {
     const p = place(N * f, lat), m = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, 1.5), new THREE.MeshBasicMaterial({ map: qTex, transparent: true, opacity: 0.9 }));
-    m.position.set(p.x, p.y + 1.3, p.z); scene.add(m); boxes.push({ m, x: p.x, z: p.z, off: 0 });
+    m.position.set(p.x, p.y + 1.3, p.z); scene.add(m); boxes.push({ m, x: p.x, y: p.y, z: p.z, off: 0 });
   }
 
   // ----- racers -----
@@ -248,7 +248,7 @@ export function createKart(ctx) {
   });
   const remotes = new Map();
   const COLORS = [0x3a7bff, 0x2ecc71, 0xf1c40f, 0x9b59b6, 0x1abc9c, 0xff7ab8];
-  let ph = 'grid', t0 = 0, lastCount = 9, clock = 0, joinClock = Date.now(), scrape = 0, done = false, placed = 0;
+  let ph = 'grid', t0 = 0, lastCount = 9, clock = 0, joinClock = Date.now(), scrape = 0, done = false, placed = 0; const finished = new Set();
 
   function reset() {
     const g = place(START - 6 - slot * 2, [-4.5, 0, 4.5][slot]);
@@ -270,14 +270,14 @@ export function createKart(ctx) {
   ui.hud.className = 'kart';
   ui.hud.innerHTML = `<div class="pos" id="pos"></div><div class="lap" id="lap"></div><div class="spd"><span id="spd">0</span> <small>km/h</small></div>
     <div class="item" id="item"></div><div class="cup" id="cup"></div><div class="kmsg" id="kmsg"></div><canvas id="mm" width="120" height="120" style="position:absolute;right:calc(14px + env(safe-area-inset-right));bottom:${isTouch ? 'auto;top:118px' : '14px'};opacity:.85"></canvas>
-    <div class="carpick" id="carpick"></div><button class="btn startbtn" id="go">START RACE ▶</button>
+    <div class="fin" id="fin"><b>CONGRATS, LEGENDS!</b><span>See you at my bucks. — Bryan</span></div><div class="carpick" id="carpick"></div><button class="btn startbtn" id="go">START RACE ▶</button>
     <div class="help" id="khelp" style="position:absolute;left:50%;bottom:10px;transform:translateX(-50%);font:12px system-ui;font-style:normal;opacity:.8;white-space:nowrap">${isTouch ? '' : 'W gas · A/D steer · S brake · SPACE drift (hold in corners, release for turbo) · E use item · hold W just before GO for a rocket start'}</div>`;
   const $ = (id) => ui.hud.querySelector('#' + id);
   input.setButtons([{ id: 'drift', label: 'DRIFT', cls: 'big p1' }, { id: 'item', label: '🧋', cls: 'p2' }, { id: 'brake', label: 'BRAKE', cls: 'p3' }]);
   input.lock(false);
   music('kart');
   const eng = engine();
-  ui.banner('MOUNT DICK HILLCLIMB<small>Pick your Tesla. Race from the base to the tip. Beat 3 of the 5 rivals.</small>', 3500);
+  ui.toast('<b>MOUNT DICK HILLCLIMB</b> · race from the base to the tip, finish top 3');
   reset();
 
   const mm = $('mm').getContext('2d');
@@ -294,11 +294,11 @@ export function createKart(ctx) {
     }; });
   };
   drawPick();
-  const begin = (delay) => { t0 = performance.now() + delay; ph = 'count'; lastCount = 9; done = false; reset(); $('go').style.display = 'none'; $('carpick').style.display = 'none'; };
+  const begin = (delay) => { t0 = performance.now() + delay; ph = 'count'; lastCount = 9; done = false; finished.clear(); reset(); $('go').style.display = 'none'; $('carpick').style.display = 'none'; };
   $('go').onclick = () => { if (ph === 'grid' || ph === 'done') net.emit('kstart', { n: ctx.name }); };
   const offs = [
     net.on('kstart', (m) => { if (ph === 'grid' || ph === 'done') { begin(4000); if (m.f !== net.id) ui.toast(`<b>${m.n}</b> started the race`); } }),
-    net.on('kfin', (m) => { if (m.f !== net.id) ui.toast(`🏁 <b>${m.n}</b> finished P${m.p}`); }),
+    net.on('kfin', (m) => { if (m.f !== net.id) { finished.add(m.f); ui.toast(`🏁 <b>${m.n}</b> finished P${m.p}`); } }),
   ];
 
   // ----- glee club -----
@@ -384,14 +384,15 @@ export function createKart(ctx) {
       bryan = bryanHead(); bryan.scale.setScalar(10); scene.add(bryan);
       f.dx = 0; f.dz = -1; f.bx = 0; f.bz = -34; f.top = domeY(0);
       bryan.rotation.y = Math.atan2(-f.dx, -f.dz); scene.getObjectByName('summit').visible = false;
-      f.say = textSprite('CONGRATS, LEGENDS!', { size: 7, color: '#ffe14a' }); f.say2 = textSprite('See you at my bucks. — Bryan', { size: 3.4 }); scene.add(f.say, f.say2);
+      $('item').style.display = 'none';
       const l = new THREE.PointLight(0xfff0e0, 1500, 200, 1.5); l.position.set(0, f.top + 30, 20); scene.add(l);
-      setTimeout(() => { if (alive) ctx.win(); }, 7500);
     }
     f.t += dt;
+    if (f.t > 2.4) $('fin').classList.add('on');
+    if (f.t > 8 && !f.won) { f.won = true; if (alive) ctx.win(); }
     const k = 1 - Math.pow(1 - Math.min(1, f.t / 2.6), 3), y = f.top - 34 + k * 55 + Math.sin(f.t * 2) * 0.8;
     bryan.position.set(f.bx, y, f.bz); bryan.rotation.z = Math.sin(f.t * 1.7) * 0.07;
-    f.say.position.set(0, f.top + 47, -20); f.say2.position.set(0, f.top + 41.5, -20); f.say.material.opacity = f.say2.material.opacity = k;
+
     if (Math.random() < dt * 14) fx.burst(rand(-30, 30), f.top + rand(5, 40), rand(-30, 10), [0xffe14a, 0xff2a8a, 0x4ab8ff, 0x7dff9a][Math.floor(rand(0, 4))], 14, 14, 0.5);
     const cp = new THREE.Vector3(Math.sin(f.t * 0.3) * 8, f.top + 17, 60);
     f.cam = f.cam || camera.position.clone(); f.cam.lerp(cp, clamp(2.5 * dt, 0, 1)); camera.position.copy(f.cam); camera.lookAt(0, f.top + 24, f.bz); camera.fov = 62; camera.updateProjectionMatrix();
@@ -493,8 +494,8 @@ export function createKart(ctx) {
       if (sh.t <= 0) { scene.remove(sh.m); shells.splice(i, 1); }
     }
     if (racing) {
-      for (const p of pads) if ((p.x - me.x) ** 2 + (p.z - me.z) ** 2 < 12 && me.boost < 0.9) { me.boost = 1.1; sfx.boost(); }
-      for (const b of boxes) if (b.off <= 0 && (b.x - me.x) ** 2 + (b.z - me.z) ** 2 < 6.5) {
+      for (const p of pads) if (Math.abs(p.y - me.y) < 4 && (p.x - me.x) ** 2 + (p.z - me.z) ** 2 < 12 && me.boost < 0.9) { me.boost = 1.1; sfx.boost(); }
+      for (const b of boxes) if (b.off <= 0 && Math.abs(b.y - me.y) < 4 && (b.x - me.x) ** 2 + (b.z - me.z) ** 2 < 6.5) {
         b.off = 4; sfx.pickup();
         if (!me.item) {
           // Mario Kart item odds: the further back you are, the better the item
@@ -507,6 +508,7 @@ export function createKart(ctx) {
     if (me.drift && Math.random() < dt * 30) fx.burst(me.x - Math.sin(me.h) * 1.6, me.y + 0.2, me.z - Math.cos(me.h) * 1.6, me.dch > 1.8 ? 0xff7a1a : me.dch > 0.7 ? 0x4ab8ff : 0xdddddd, 2, 2, 0.07);
     if (me.boost > 0 && Math.random() < dt * 40) fx.burst(me.x - Math.sin(me.h) * 2.2, me.y + 0.5, me.z - Math.cos(me.h) * 2.2, 0xffa030, 2, 3, 0.09);
     car.position.set(me.x, me.y, me.z); car.rotation.y = me.h + me.slip + (me.spin > 0 ? me.spin * 11.4 : 0);
+    { const a0 = S[clamp(me.idx - 2, 0, N - 1)], a1 = S[clamp(me.idx + 2, 0, N - 1)]; car.rotation.order = 'YXZ'; car.rotation.x = -Math.atan2(a1.y - a0.y, Math.hypot(a1.x - a0.x, a1.z - a0.z) || 1); }
     for (const w of car.wheels) w.rotation.x += me.v * dt * 2.5;
     eng.set(me.v * 1.3 + (me.boost > 0 ? 14 : 0));
   }
@@ -543,7 +545,7 @@ export function createKart(ctx) {
     if (ph === 'race' && !me.fin && me.total >= FIN) {
       me.fin = now; ph = 'done';
       const aiAhead = ais.filter((a) => a.fin).length;
-      placed = aiAhead + 1 + net.peersIn('kart').filter((p) => p.fin).length;
+      placed = aiAhead + 1 + finished.size;
       net.emit('kfin', { n: ctx.name, p: placed });
       if (aiAhead <= RIVALS.length - NEED) {
         done = true; ui.banner(`🏁 P${placed} — YOU REACHED THE TIP<small>${me.cup >= 70 ? 'Tofu delivered without spilling a drop.' : 'Eurobeat intensifies.'}</small>`, 3000); finale = { t: 0 }; sfx.win();

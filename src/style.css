@@ -196,12 +196,18 @@ button{font:inherit;color:inherit;cursor:pointer}
 @media (hover:hover){.hub .pvs:hover .pv{flex:1;border-color:#2a2a40}.hub .pvs:hover .pv .cap{opacity:0}.hub .pvs .pv:hover{flex:5;border-color:#ffcf4a;filter:none}.hub .pvs .pv:hover .cap{opacity:1;transform:none}}
 @media (orientation:portrait) and (max-width:700px){.hub .pvs{flex-direction:column;min-height:68vh}.pv .cap{min-width:0}.pv .num{font-size:30px}}
 
-.kart .carpick{position:absolute;left:50%;top:auto;bottom:16%;transform:translateX(-50%);width:min(880px,96vw);font-style:normal;text-align:center;pointer-events:auto}
+.kart .carpick{position:absolute;left:50%;top:auto;bottom:16%;transform:translateX(-50%);width:min(880px,96vw);font-style:normal;text-align:center;pointer-events:auto;z-index:30}
 .kart .carpick .cph{font-size:20px;letter-spacing:3px;color:#ffe14a;margin-bottom:6px;text-shadow:0 2px 0 #000}
 .kart .carpick .cpr{display:flex;gap:6px;justify-content:center}
 .kart .carpick button{flex:1;min-width:0;background:#0b0c16d9;border:2px solid #3a3a55;border-radius:10px;padding:8px 6px;display:flex;flex-direction:column;align-items:center;gap:3px;font:600 13px system-ui}
 .kart .carpick button.on{border-color:#ffe14a;background:#2a2410e6}
 .kart .carpick i{width:34px;height:12px;border-radius:6px;border:1px solid #fff6}
 .kart .carpick small{font-weight:400;font-size:11px;color:#b9b9cc;line-height:1.25}
-@media (max-height:500px){.kart .carpick{bottom:4%}.kart .carpick small{font-size:10px}.kart .carpick .cph{font-size:15px;margin-bottom:3px}.kart .startbtn{top:52%}}
+@media (max-height:500px){.kart .carpick{bottom:4%}.kart .carpick small{font-size:10px}.kart .carpick .cph{font-size:15px;margin-bottom:3px}.kart .startbtn{top:46%;z-index:30}}
 @media (max-width:600px){.kart .carpick small{display:none}}
+
+#hud:has(.carpick:not([style*="none"])){z-index:40}
+.kart .fin{position:absolute;left:0;right:0;top:calc(9% + env(safe-area-inset-top));text-align:center;font-style:normal;opacity:0;transition:opacity .8s;padding:0 10px}
+.kart .fin.on{opacity:1}
+.kart .fin b{display:block;font:400 clamp(26px,7vw,64px) Anton,Impact,sans-serif;color:#ffe14a;letter-spacing:2px;text-shadow:0 3px 0 #000,0 0 24px #ff7a1a}
+.kart .fin span{display:block;font:600 clamp(14px,3vw,24px) system-ui;color:#fff;text-shadow:0 2px 4px #000;margin-top:4px}
