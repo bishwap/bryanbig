@@ -18,7 +18,7 @@ export class Coop {
       e.hp -= m.d; e.aggro = m.f;
       if (e.hp <= 0) {
         this.shared.k++;
-        this.emit('die', { id: e.id, k: e.k, x: e.x, z: e.z, by: m.f, n: m.n });
+        this.emit('die', { id: e.id, k: e.k, x: e.x, z: e.z, by: m.f, n: m.n, el: this.o.elite?.(e) ? 1 : 0 });
       }
     });
     this.on('die', (m) => {

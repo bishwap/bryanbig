@@ -16,7 +16,7 @@ const RIVALS = [
   { n: 'Colonel Sanders', c: 0xd5121a, v: 23.5 },
   { n: 'MasterChef Judge', c: 0x2a2a2a, v: 22 },
 ];
-const ITEMS = { boba: '🧋', zinger: '🍗', ludicrous: '⚡' };
+const ITEMS = { boba: '🧋', zinger: '🍗', ludicrous: '⚡', shell: '🍖', spill: '🫧', tweet: '📡' };
 
 function makeCar(color, { truck = false, panda = false } = {}) {
   const g = new THREE.Group();
@@ -78,7 +78,7 @@ export function createKart(ctx) {
   for (let i = 0; i < N; i++) {
     const a = S[(i + N - 8) % N], b = S[(i + 8) % N];
     let d = b.h - a.h; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
-    S[i].c = clamp(Math.abs(d) / 1.1, 0, 1);
+    S[i].c = clamp(Math.abs(d) / 1.1, 0, 1); S[i].cs = d;
   }
   const at = (d) => S[((Math.floor(d) % N) + N) % N];
   // right-hand normal of travel is (-tz, tx) mirrored: lat > 0 means driver's left
@@ -180,7 +180,7 @@ export function createKart(ctx) {
   const me = { x: 0, y: 0, z: 0, h: 0, va: 0, v: 0, idx: 0, total: 0, drift: 0, dch: 0, boost: 0, item: null, stock: 0, fin: 0, slip: 0, spin: 0 };
   const ais = RIVALS.map((r, i) => {
     const m = makeCar(r.c, r); const lb = textSprite(r.n, { size: 0.55 }); lb.position.y = 2.4; m.add(lb); scene.add(m);
-    return { ...r, m, d: 0, sp: 0, lat: [-3.5, 3.5, 0, -3.5, 3.5][i], ph: i * 1.7, fin: 0 };
+    return { ...r, m, d: 0, sp: 0, lat: [-3.5, 3.5, 0, -3.5, 3.5][i], ph: i * 1.7, fin: 0, stun: 0 };
   });
   const remotes = new Map();
   const COLORS = [0x3a7bff, 0x2ecc71, 0xf1c40f, 0x9b59b6, 0x1abc9c, 0xff7ab8];
@@ -188,14 +188,16 @@ export function createKart(ctx) {
 
   function reset() {
     const g = place(-6 - slot * 2, [-4.5, 0, 4.5][slot]);
-    Object.assign(me, { x: g.x, y: g.y, z: g.z, h: g.h, va: g.h, v: 0, idx: (N - 6 - slot * 2) % N, total: -6 - slot * 2, drift: 0, dch: 0, boost: 0, item: null, stock: 0, fin: 0, slip: 0 });
-    ais.forEach((a, i) => { a.d = -14 - i * 7; a.sp = 0; a.fin = 0; });
+    Object.assign(me, { x: g.x, y: g.y, z: g.z, h: g.h, va: g.h, v: 0, idx: (N - 6 - slot * 2) % N, total: -6 - slot * 2, drift: 0, dch: 0, boost: 0, item: null, stock: 0, fin: 0, slip: 0, spin: 0, cup: 100, rank: 6, lead: 0, blue: 0, gut: 0, draft: 0, gasT: 0, lapSeen: 1 });
+    ais.forEach((a, i) => { a.d = -14 - i * 7; a.sp = 0; a.fin = 0; a.stun = 0; });
+    for (const h of hazards) scene.remove(h.m); hazards.length = 0; for (const p of shells) scene.remove(p.m); shells.length = 0;
     placeAis(0);
   }
+  const hazards = [], shells = [];
   function placeAis(dt) {
     for (const a of ais) {
       const p = place(a.d, a.lat + Math.sin(clock * 0.4 + a.ph) * 1.5), s = at(a.d);
-      a.m.position.set(p.x, p.y, p.z); a.m.rotation.y = p.h;
+      a.m.position.set(p.x, p.y, p.z); a.m.rotation.y = p.h + (a.stun > 0 ? a.stun * 9 : 0);
       for (const w of a.m.wheels) w.rotation.x += a.sp * dt * 2.5;
       void s;
     }
@@ -203,9 +205,9 @@ export function createKart(ctx) {
 
   ui.hud.className = 'kart';
   ui.hud.innerHTML = `<div class="pos" id="pos"></div><div class="lap" id="lap"></div><div class="spd"><span id="spd">0</span> <small>km/h</small></div>
-    <div class="item" id="item"></div><canvas id="mm" width="120" height="120" style="position:absolute;right:calc(14px + env(safe-area-inset-right));bottom:${isTouch ? 'auto;top:118px' : '14px'};opacity:.85"></canvas>
+    <div class="item" id="item"></div><div class="cup" id="cup"></div><div class="kmsg" id="kmsg"></div><canvas id="mm" width="120" height="120" style="position:absolute;right:calc(14px + env(safe-area-inset-right));bottom:${isTouch ? 'auto;top:118px' : '14px'};opacity:.85"></canvas>
     <button class="btn startbtn" id="go">START RACE ▶</button>
-    <div class="help" id="khelp" style="position:absolute;left:50%;bottom:10px;transform:translateX(-50%);font:12px system-ui;font-style:normal;opacity:.8;white-space:nowrap">${isTouch ? '' : 'W gas · A/D steer · S brake · SPACE drift (hold in corners, release for turbo) · E use item'}</div>`;
+    <div class="help" id="khelp" style="position:absolute;left:50%;bottom:10px;transform:translateX(-50%);font:12px system-ui;font-style:normal;opacity:.8;white-space:nowrap">${isTouch ? '' : 'W gas · A/D steer · S brake · SPACE drift (hold in corners, release for turbo) · E use item · hold W just before GO for a rocket start'}</div>`;
   const $ = (id) => ui.hud.querySelector('#' + id);
   input.setButtons([{ id: 'drift', label: 'DRIFT', cls: 'big p1' }, { id: 'item', label: '🧋', cls: 'p2' }, { id: 'brake', label: 'BRAKE', cls: 'p3' }]);
   input.lock(false);
@@ -226,10 +228,23 @@ export function createKart(ctx) {
     net.on('kfin', (m) => { if (m.f !== net.id) ui.toast(`🏁 <b>${m.n}</b> finished P${m.p}`); }),
   ];
 
+  let kmT = 0;
+  function kmsg(t, c) { const el = $('kmsg'); el.textContent = t; el.style.color = c; el.style.opacity = 1; clearTimeout(kmT); kmT = setTimeout(() => { el.style.opacity = 0; }, 1300); }
   function useItem() {
     if (!me.item) return;
-    if (me.item === 'ludicrous') { me.boost = 3.2; ui.toast('⚡ LUDICROUS MODE'); } else me.boost = Math.max(me.boost, 1.5);
-    sfx.boost(); me.stock--; if (me.stock <= 0) me.item = null;
+    if (me.item === 'ludicrous') { me.boost = 3.2; ui.toast('⚡ LUDICROUS MODE'); sfx.boost(); }
+    else if (me.item === 'shell') {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), new THREE.MeshStandardMaterial({ color: 0xd5121a, emissive: 0xff2010, emissiveIntensity: 2 })); scene.add(m);
+      shells.push({ m, d: me.total + 3, lat: 0, t: 6 }); sfx.bolt(); ui.toast('🍖 Homing drumstick away!');
+    } else if (me.item === 'spill') {
+      const m = new THREE.Mesh(new THREE.CircleGeometry(1.6, 16), new THREE.MeshStandardMaterial({ color: 0x3a2010, roughness: 0.1, metalness: 0.3 })); m.rotation.x = -Math.PI / 2;
+      const d = me.total - 4, pl = place(d, 0); m.position.set(me.x - Math.sin(me.h) * 4, pl.y + 0.06, me.z - Math.cos(me.h) * 4); scene.add(m);
+      const sx = at(d); hazards.push({ m, d, lat: (m.position.x - sx.x) * sx.tz - (m.position.z - sx.z) * sx.tx }); sfx.pickup(); ui.toast('🫧 Boba spill dropped');
+    } else if (me.item === 'tweet') {
+      for (const a of ais) if (a.d > me.total && !a.fin) a.stun = Math.max(a.stun, 2.6);
+      sfx.nova(); ui.banner('📡 ELON TWEETED<small>Everyone ahead of you just crashed</small>', 1600);
+    } else { me.boost = Math.max(me.boost, 1.5); sfx.boost(); }
+    me.stock--; if (me.stock <= 0) me.item = null;
   }
 
   function drive(dt) {
@@ -237,6 +252,9 @@ export function createKart(ctx) {
     const gas = racing && (isTouch ? !input.down('brake') : m.y > 0.1), brake = racing && (input.down('brake') || m.y < -0.1);
     const steer = racing ? clamp(m.x, -1, 1) : 0;
     if (racing && input.hit('item')) useItem();
+    if (me.spin > 0) me.spin -= dt;
+    if (ph === 'count' && (isTouch ? input.down('drift') : m.y > 0.1) && !me.gasT) me.gasT = performance.now();
+    if (ph === 'count' && !(isTouch ? input.down('drift') : m.y > 0.1)) me.gasT = 0;
     const wantDrift = racing && input.down('drift') && me.v > 13;
     if (wantDrift && !me.drift && Math.abs(steer) > 0.2) { me.drift = Math.sign(steer); me.dch = 0; }
     if (me.drift && !wantDrift) {
@@ -266,19 +284,60 @@ export function createKart(ctx) {
       const over = Math.abs(lat) - lim, sg = Math.sign(lat);
       me.x -= s.tz * over * sg; me.z += s.tx * over * sg; lat = lim * sg;
       me.v *= 1 - clamp(1.3 * dt, 0, 1); me.h = angLerp(me.h, s.h, clamp(2.5 * dt, 0, 1)); me.va = angLerp(me.va, s.h, clamp(5 * dt, 0, 1));
-      scrape -= dt; if (scrape <= 0 && me.v > 8) { scrape = 0.25; sfx.crash(); fx.burst(me.x, me.y + 0.5, me.z, 0xffc040, 5, 4, 0.08); }
+      scrape -= dt; if (scrape <= 0 && me.v > 8) { scrape = 0.25; me.cup = Math.max(0, me.cup - 5); me.gut = 0; sfx.crash(); fx.burst(me.x, me.y + 0.5, me.z, 0xffc040, 5, 4, 0.08); }
     }
     me.y = lerp(me.y, s.y, clamp(12 * dt, 0, 1));
+    if (racing) {
+      // Initial D gutter run: hug the inside edge of a hairpin without touching the rail
+      const inside = Math.sign(s.cs || 0) * lat;
+      if (s.c > 0.45 && inside > lim - 1.6 && inside < lim - 0.05 && me.v > 14) { me.gut += dt; if (me.gut > 0.8) { me.gut = -3; me.boost = Math.max(me.boost, 1); sfx.boost(); kmsg('GUTTER RUN!', '#7fd4ff'); } } else if (me.gut > 0) me.gut = 0; else me.gut = Math.min(0, me.gut + dt);
+      // slipstream
+      let tow = false;
+      for (const a of ais) { const gap = a.d - me.total; if (gap > 3 && gap < 15 && Math.abs(a.lat + Math.sin(clock * 0.4 + a.ph) * 1.5 - lat) < 2.2) tow = true; }
+      me.draft = tow && me.v > 20 ? me.draft + dt : 0;
+      if (me.draft > 1.6) { me.draft = -2; me.boost = Math.max(me.boost, 0.9); sfx.boost(); kmsg('SLIPSTREAM', '#c8ff9a'); }
+      // my boba spills catch rivals; a spill I drive over spins me
+      for (let i = hazards.length - 1; i >= 0; i--) {
+        const h = hazards[i]; let used = false;
+        for (const a of ais) if (Math.abs(a.d - h.d) < 1.5 && a.stun <= 0 && Math.abs(a.lat + Math.sin(clock * 0.4 + a.ph) * 1.5 - h.lat) < 2.6) { a.stun = 2; used = true; ui.toast(`🫧 <b>${a.n}</b> slipped on your boba`); }
+        if (used) { scene.remove(h.m); hazards.splice(i, 1); }
+      }
+      // blue shell: leading for too long paints a target on you
+      me.lead = me.rank === 1 ? me.lead + dt : 0;
+      if (me.lead > 14 && !me.blue && Math.random() < dt * 0.12) { me.blue = 2.6; ui.banner('⚠️ BLUE ZINGER INCOMING<small>Boost to dodge it!</small>', 2200); sfx.beep(); }
+      if (me.blue > 0) {
+        me.blue -= dt; if (Math.random() < dt * 6) sfx.beep();
+        if (me.blue <= 0) {
+          me.blue = 0; me.lead = 0; fx.burst(me.x, me.y + 1, me.z, 0x3a8cff, 40, 12, 0.3); sfx.boom();
+          if (me.boost > 0.2) kmsg('DODGED!', '#ffe14a'); else { me.v *= 0.2; me.spin = 1.1; me.drift = 0; me.cup = Math.max(0, me.cup - 25); kmsg('BLUE ZINGER\'D', '#6ab0ff'); }
+        }
+      }
+      const lapNow = Math.floor(me.total / N) + 1;
+      if (lapNow > me.lapSeen && lapNow <= LAPS) { me.lapSeen = lapNow; if (lapNow === LAPS) { ui.banner('FINAL LAP<small>Eurobeat intensifies 🎶</small>', 2000); sfx.go(); } else kmsg(`LAP ${lapNow}`, '#fff'); }
+    }
+    for (let i = shells.length - 1; i >= 0; i--) {
+      const sh = shells[i]; sh.t -= dt; sh.d += 55 * dt;
+      let tg = null; for (const a of ais) if (!a.fin && a.d > me.total && (!tg || a.d < tg.d)) tg = a;
+      const tl = tg ? tg.lat + Math.sin(clock * 0.4 + tg.ph) * 1.5 : 0; sh.lat = lerp(sh.lat, tl, clamp(4 * dt, 0, 1));
+      const pp = place(sh.d, sh.lat); sh.m.position.set(pp.x, pp.y + 0.6, pp.z);
+      if (tg && sh.d >= tg.d - 1) { tg.stun = 2.4; fx.burst(pp.x, pp.y + 1, pp.z, 0xff4020, 26, 9, 0.22); sfx.crash(); ui.toast(`🍖 You drumsticked <b>${tg.n}</b>`); sh.t = 0; }
+      if (sh.t <= 0) { scene.remove(sh.m); shells.splice(i, 1); }
+    }
     if (racing) {
       for (const p of pads) if ((p.x - me.x) ** 2 + (p.z - me.z) ** 2 < 12 && me.boost < 0.9) { me.boost = 1.1; sfx.boost(); }
       for (const b of boxes) if (b.off <= 0 && (b.x - me.x) ** 2 + (b.z - me.z) ** 2 < 6.5) {
         b.off = 4; sfx.pickup();
-        if (!me.item) { const r = Math.random(); me.item = r < 0.55 ? 'boba' : r < 0.85 ? 'zinger' : 'ludicrous'; me.stock = me.item === 'zinger' ? 3 : 1; }
+        if (!me.item) {
+          // Mario Kart item odds: the further back you are, the better the item
+          const r = Math.random(), back = me.rank >= 5, front = me.rank <= 2;
+          me.item = front ? (r < 0.45 ? 'spill' : r < 0.8 ? 'boba' : 'shell') : back ? (r < 0.35 ? 'ludicrous' : r < 0.6 ? 'tweet' : r < 0.85 ? 'zinger' : 'shell') : (r < 0.35 ? 'shell' : r < 0.6 ? 'zinger' : r < 0.8 ? 'boba' : r < 0.9 ? 'spill' : 'ludicrous');
+          me.stock = me.item === 'zinger' ? 3 : 1;
+        }
       }
     }
     if (me.drift && Math.random() < dt * 30) fx.burst(me.x - Math.sin(me.h) * 1.6, me.y + 0.2, me.z - Math.cos(me.h) * 1.6, me.dch > 1.8 ? 0xff7a1a : me.dch > 0.7 ? 0x4ab8ff : 0xdddddd, 2, 2, 0.07);
     if (me.boost > 0 && Math.random() < dt * 40) fx.burst(me.x - Math.sin(me.h) * 2.2, me.y + 0.5, me.z - Math.cos(me.h) * 2.2, 0xffa030, 2, 3, 0.09);
-    car.position.set(me.x, me.y, me.z); car.rotation.y = me.h + me.slip;
+    car.position.set(me.x, me.y, me.z); car.rotation.y = me.h + me.slip + (me.spin > 0 ? me.spin * 11.4 : 0);
     for (const w of car.wheels) w.rotation.x += me.v * dt * 2.5;
     eng.set(me.v * 1.3 + (me.boost > 0 ? 14 : 0));
   }
@@ -290,12 +349,19 @@ export function createKart(ctx) {
     if (ph === 'grid') for (const p of net.peersIn('kart')) if (p.kp === 'go' && p.el > -4000 && p.el < 12000) { begin(-p.el); break; }
     if (ph === 'count') {
       const left = Math.ceil((t0 - now) / 1000);
-      if (left !== lastCount) { lastCount = left; if (left > 0 && left <= 3) { ui.banner(`${left}`, 800); sfx.count(); } if (left <= 0) { ui.banner('GO!<small>Hold drift through the hairpins</small>', 1200); sfx.go(); ph = 'race'; } }
+      if (left !== lastCount) { lastCount = left; if (left > 0 && left <= 3) { ui.banner(`${left}`, 800); sfx.count(); } if (left <= 0) {
+        ui.banner('GO!<small>Hold drift through the hairpins</small>', 1200); sfx.go(); ph = 'race';
+        const held = me.gasT ? now - me.gasT : 0;
+        if (held > 150 && held < 1300) { me.boost = 1.6; sfx.boost(); kmsg('ROCKET START!', '#ffb020'); } else if (held >= 1300) { me.v = 0; me.spin = 0.8; kmsg('ENGINE STALLED — too early', '#f66'); }
+      } }
     }
     if (ph === 'race' || ph === 'done') {
       for (const a of ais) {
-        const tv = a.d >= LAPS * N ? 8 : a.v * (1 - 0.3 * at(a.d + 10).c);
-        a.sp = lerp(a.sp, tv, clamp(1.2 * dt, 0, 1)); a.d += a.sp * dt;
+        if (a.stun > 0) a.stun -= dt;
+        // rubber-banding keeps the pack close, Mario Kart style
+        const band = clamp(1 + (me.total - a.d) / 500, 0.9, 1.12);
+        const tv = a.d >= LAPS * N ? 8 : a.stun > 0 ? 4 : a.v * band * (1 - 0.3 * at(a.d + 10).c);
+        a.sp = lerp(a.sp, tv, clamp((a.stun > 0 ? 5 : 1.2) * dt, 0, 1)); a.d += a.sp * dt;
         if (!a.fin && a.d >= LAPS * N) a.fin = now;
       }
     }
@@ -310,7 +376,7 @@ export function createKart(ctx) {
       placed = aiAhead + 1 + net.peersIn('kart').filter((p) => p.fin).length;
       net.emit('kfin', { n: ctx.name, p: placed });
       if (aiAhead <= RIVALS.length - NEED) {
-        done = true; ui.banner(`🏁 P${placed} — TOUGE KING<small>Eurobeat intensifies. Itinerary unlocked.</small>`, 4000); ctx.win();
+        done = true; ui.banner(`🏁 P${placed} — TOUGE KING<small>${me.cup >= 70 ? 'Tofu delivered without spilling a drop.' : 'Eurobeat intensifies.'} Itinerary unlocked.</small>`, 4000); ctx.win();
       } else {
         ui.banner(`🏁 P${placed}<small>Beat at least ${NEED} rivals to unlock the itinerary. Go again!</small>`, 4000);
         $('go').textContent = 'RACE AGAIN ▶'; $('go').style.display = '';
@@ -347,6 +413,8 @@ export function createKart(ctx) {
     const peers = net.peersIn('kart');
     let rank = 1; for (const a of ais) if (a.d > me.total) rank++; for (const p of peers) if ((p.pr || 0) > me.total) rank++;
     if (me.fin) rank = placed;
+    me.rank = rank;
+    $('cup').innerHTML = ph === 'grid' ? '' : `🥤 Tofu-run water cup <b style="color:${me.cup > 60 ? '#7fd4ff' : me.cup > 30 ? '#ffd54a' : '#f66'}">${Math.round(me.cup)}%</b>`;
     const tot = 1 + ais.length + peers.length;
     $('pos').innerHTML = ph === 'grid' ? '' : `${rank}<small>/${tot}</small>`;
     $('lap').textContent = ph === 'grid' ? `On the grid: ${peers.length + 1} driver${peers.length ? 's' : ''}` : `LAP ${clamp(Math.floor(me.total / N) + 1, 1, LAPS)}/${LAPS}`;

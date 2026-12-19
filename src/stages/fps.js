@@ -9,6 +9,16 @@ const WAVES = [6, 8, 10];
 const SPAWNS = [[-24, -24], [24, -24], [-26, -6], [26, -6], [0, -22], [-12, -26], [12, -26]];
 const BOMB = { x: 0, z: -19 };
 const START = { x: 0, z: 24 };
+// Counter-Strike economy: start with a pistol, earn cash per kill and per round, buy up.
+const GUNS = {
+  usp: { name: 'USP-S "SECRET RECIPE"', dmg: 30, hs: 75, rate: 0.17, mag: 12, auto: false, reload: 1.1, kick: 0.02, len: 0.5 },
+  ak: { name: 'AK-4.7 "NOT A FLAMETHROWER"', cost: 2700, dmg: 24, hs: 60, rate: 0.1, mag: 30, auto: true, reload: 1.5, kick: 0.012, len: 1 },
+  awp: { name: 'AWP "LUDICROUS LORE"', cost: 4750, dmg: 240, hs: 480, rate: 1.25, mag: 5, auto: false, reload: 2.2, kick: 0.07, len: 1.3, scope: true },
+};
+const SHOP = [
+  { id: 'ak', label: 'AK-4.7', cost: 2700 }, { id: 'awp', label: 'AWP (right-click scope)', cost: 4750 },
+  { id: 'kevlar', label: 'Kevlar + Helmet', cost: 650 }, { id: 'nade', label: 'HE Zinger grenade', cost: 300 }, { id: 'ammo', label: 'Refill ammo', cost: 0 },
+];
 
 export function createFps(ctx) {
   const { net, input, ui } = ctx;
@@ -121,29 +131,52 @@ export function createFps(ctx) {
     const a1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.036, 0.4, 4, 10), sleeve); a1.position.set(0.05, -0.22, 0.36); a1.rotation.set(1.2, 0, -0.2);
     const h2 = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 10), skin); h2.position.set(-0.01, -0.05, -0.34); h2.scale.set(1.1, 0.9, 1.3);
     const a2 = new THREE.Mesh(new THREE.CapsuleGeometry(0.034, 0.5, 4, 10), sleeve); a2.position.set(-0.13, -0.2, -0.14); a2.rotation.set(1.2, 0, 0.6);
-    gun.add(h1, a1, h2, a2);
+    gun.add(h1, a1, h2);
     gun.traverse((o) => { o.userData.noShadow = 1; });
   }
   const flash = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.3), new THREE.MeshBasicMaterial({ color: hdr(0xffc050, 6), map: glowTex(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
   flash.position.set(0, 0.012, -0.92); flash.scale.setScalar(1.6);
   const flashL = new THREE.PointLight(0xffb040, 0, 14); flashL.position.set(0, 0.05, -1); gun.add(flashL); gun.add(flash);
-  gun.scale.setScalar(0.6); camera.add(gun);
+  gun.scale.set(0.6, 0.6, 0.33); camera.add(gun);
 
   // ----- HUD -----
   ui.hud.className = 'cs';
   ui.hud.innerHTML = `<div class="obj" id="obj"></div><div class="cross"></div><div class="hitm" id="hitm"></div>
-    <div class="bl">✚ <span id="hp">100</span><small>HEALTH</small></div><div class="br"><span id="ammo">30</span> / ∞<small>AK-4.7 "NOT A FLAMETHROWER"</small></div>
+    <div class="bl"><div class="money" id="money">$800</div>✚ <span id="hp">100</span> <span class="arm">⛨ <span id="arm">0</span></span><small>HEALTH · ARMOR</small></div><div class="br"><span id="ammo">12</span> / ∞ <span class="arm">💣<span id="nades">0</span></span><small id="gname"></small></div>
+    <div class="scopeov" id="scopeov"></div><div class="buy" id="buy"></div>
     <div class="prompt" id="prompt"></div><div class="bar" id="bar"><i></i></div><div class="vig" id="vig"></div>
-    <div class="dead" id="dead"></div><div class="help" id="help">Click to lock mouse · WASD move · Click shoot · R reload · Space jump · E defuse</div>`;
+    <div class="dead" id="dead"></div><div class="help" id="help">Click to lock mouse · WASD move · Click shoot · R reload · Space jump · B buy menu · 1/2 switch weapon · G grenade · E defuse</div>`;
   const $ = (id) => ui.hud.querySelector('#' + id);
-  input.setButtons([{ id: 'fire', label: '🔫', cls: 'big p1' }, { id: 'jump', label: '⤒', cls: 'p2' }, { id: 'act', label: 'E', cls: 'p3' }, { id: 'reload', label: '↻', cls: 'p4' }]);
+  input.setButtons([{ id: 'fire', label: '🔫', cls: 'big p1' }, { id: 'jump', label: '⤒', cls: 'p2' }, { id: 'act', label: 'E', cls: 'p3' }, { id: 'reload', label: '↻', cls: 'p4' }, { id: 'buy', label: '$', cls: 'p5' }, { id: 'nade', label: '💣', cls: 'p6' }, { id: 'scope', label: '◎', cls: 'p7' }]);
   input.lock(true);
   music('fps');
   ui.banner('COUNTER-STAG<small>Eliminate the short sellers. Protect the KFC.</small>', 3000);
 
   // ----- state -----
-  const me = { x: START.x + rand(-3, 3), y: 0, z: START.z, vy: 0, yaw: 0, pitch: 0, hp: 100, ammo: 30, cd: 0, reload: 0, dead: 0, lastHurt: 0, defuse: 0 };
-  let won = false, lastPh = -1, recoil = 0, bobT = 0, beepT = 0;
+  const me = { x: START.x + rand(-3, 3), y: 0, z: START.z, vy: 0, yaw: 0, pitch: 0, hp: 100, ammo: 12, cd: 0, money: 800, armor: 0, nades: 0, gun: 'usp', owned: { usp: 12 }, kills: 0, scoped: false, reload: 0, dead: 0, lastHurt: 0, defuse: 0 };
+  let won = false, lastPh = -1, recoil = 0, bobT = 0, beepT = 0, buyOpen = false;
+  const nadesOut = [];
+  const pay = (n, why) => { me.money = Math.min(16000, me.money + n); fx2(`+$${n}${why ? ' ' + why : ''}`); };
+  const fx2 = (t) => { const m = $('money'); m.dataset.pop = t; m.classList.remove('pop'); void m.offsetWidth; m.classList.add('pop'); };
+  function equip(id) {
+    if (!(id in me.owned) || me.gun === id) return;
+    me.owned[me.gun] = me.ammo; me.gun = id; me.ammo = me.owned[id]; me.reload = 0; me.cd = 0.35; me.scoped = false; sfx.reload();
+    const L = GUNS[id].len; gun.scale.set(0.6, 0.6, 0.6 * (id === 'usp' ? 0.55 : L));
+  }
+  function buy(i) {
+    const it = SHOP[i]; if (!it) return;
+    if (me.money < it.cost) { ui.toast('Not enough money'); return; }
+    if (GUNS[it.id]) { if (it.id in me.owned) { equip(it.id); return; } me.owned[it.id] = GUNS[it.id].mag; equip(it.id); }
+    else if (it.id === 'kevlar') { if (me.armor >= 100) return; me.armor = 100; }
+    else if (it.id === 'nade') { if (me.nades >= 3) { ui.toast('You can only carry 3'); return; } me.nades++; }
+    else if (it.id === 'ammo') { me.ammo = GUNS[me.gun].mag; }
+    me.money -= it.cost; sfx.pickup(); drawBuy();
+  }
+  function drawBuy() {
+    $('buy').innerHTML = `<h3>BUY MENU <small>$${me.money}</small></h3>` + SHOP.map((it, i) => `<button data-i="${i}" class="${me.money < it.cost ? 'no' : ''}"><u>${i + 1}</u>${it.label}${it.id in me.owned ? ' ✓' : ''}<b>${it.cost ? '$' + it.cost : 'free'}</b></button>`).join('') + `<p>${isTouch ? 'Tap $ to close' : 'Press 1-5 to buy · B to close'}</p>`;
+    $('buy').querySelectorAll('button').forEach((b) => { b.onclick = () => buy(+b.dataset.i); });
+  }
+  function toggleBuy(on) { buyOpen = on; $('buy').style.display = on ? 'block' : 'none'; if (on) drawBuy(); }
 
   const coop = new Coop(ctx, 'fps', scene, {
     makeEnemy(e) {
@@ -163,7 +196,7 @@ export function createFps(ctx) {
     onDie(m) {
       fx.burst(m.x, 1.2, m.z, 0x33cc55, 14, 5); fx.text('$TSLA +420', m.x, 2.2, m.z, '#4dff7a', 0.5);
       ui.toast(`<b>${m.n || '?'}</b> ︻╦╤─ ${m.k === 'boss' ? 'Hedge Fund Manager' : 'Short Seller'}`);
-      if (m.by === net.id) sfx.kill();
+      if (m.by === net.id) { sfx.kill(); me.kills++; pay(m.k === 'boss' ? 1500 : 300, 'kill'); }
     },
     hostTick,
   });
@@ -171,7 +204,8 @@ export function createFps(ctx) {
 
   coop.on('dmg', (m) => {
     if (m.to !== net.id || me.dead > 0 || won) return;
-    me.hp -= m.d; me.lastHurt = 0; sfx.hurt();
+    const soak = Math.min(me.armor, m.d * 0.5); me.armor -= soak;
+    me.hp -= m.d - soak; me.lastHurt = 0; sfx.hurt();
     $('vig').style.opacity = 0.7; setTimeout(() => { $('vig').style.opacity = 0; }, 200);
     if (me.hp <= 0) { me.hp = 0; me.dead = 3.5; coop.emit('pdead', { n: ctx.name }); }
   });
@@ -185,6 +219,7 @@ export function createFps(ctx) {
   });
   coop.on('pshot', (m) => { if (m.f !== net.id) { fx.beam(new THREE.Vector3(...m.a), new THREE.Vector3(...m.b), 0xfff0a0, 0.06, 0.03); sfx.eshot(); } });
   coop.on('act', (m) => { if (coop.isHost && m.k === 'defuse' && sh().ph === 3) { sh().ph = 4; sh().by = m.n; } });
+  coop.on('nade', (m) => { sfx.boom(); fx.burst(m.x, 0.6, m.z, 0xff8a20, 30, 10, 0.25); fx.ring(m.x, m.z, 6, 0xff8a20, 0.3); if (m.f !== net.id) ui.toast(`<b>${m.n}</b>: Fire in the hole!`); });
   coop.on('boom', () => {
     sfx.boom(); fx.burst(BOMB.x, 1, BOMB.z, 0xff6a00, 40, 12, 0.3);
     ui.banner('💥 11 HERBS & SPICES EVERYWHERE<small>The bomb re-arms. Defuse it this time!</small>');
@@ -261,19 +296,20 @@ export function createFps(ctx) {
     return { e: best, t: bt, hs };
   }
   function shoot(tg) {
-    me.cd = 0.105; me.ammo--; recoil = 1; sfx.shot();
+    const G = GUNS[me.gun];
+    me.cd = G.rate; me.ammo--; recoil = 1; sfx.shot(); if (G.scope) { sfx.boom(); me.scoped = false; }
     flash.material.opacity = 1; flash.rotation.z = rand(0, 6);
     const end = new THREE.Vector3(me.x, me.y + 1.6, me.z).addScaledVector(dir, tg.t);
     const muzzle = new THREE.Vector3(0, 0.02, -0.7); gun.localToWorld(muzzle);
     fx.beam(muzzle, end, 0xfff0a0, 0.05, 0.02);
     coop.emit('pshot', { a: [me.x, me.y + 1.3, me.z].map((v) => +v.toFixed(1)), b: end.toArray().map((v) => +v.toFixed(1)) });
     if (tg.e) {
-      const d = tg.hs ? 55 : 22;
+      const d = tg.hs ? G.hs : G.dmg;
       coop.hit(tg.e.id, d, { n: ctx.name });
       fx.text(tg.hs ? `HEADSHOT ${d}` : `${d}`, end.x, end.y + 0.3, end.z, tg.hs ? '#ff5544' : '#fff', 0.35);
       sfx.hit(); $('hitm').style.opacity = 1; setTimeout(() => { $('hitm').style.opacity = 0; }, 90);
     } else fx.burst(end.x, end.y, end.z, 0xc9a66b, 3, 2, 0.06);
-    pitchKick = 0.012;
+    pitchKick = G.kick;
   }
   let pitchKick = 0;
 
@@ -281,16 +317,16 @@ export function createFps(ctx) {
     const s = sh();
     // look + move
     if (input.locked) {
-      const l = input.takeLook(), sens = isTouch ? 0.0026 : 0.0022;
+      const l = input.takeLook(), sens = (isTouch ? 0.0026 : 0.0022) * (me.scoped ? 0.3 : 1);
       me.yaw -= l.x * sens; me.pitch = clamp(me.pitch - l.y * sens, -1.45, 1.45);
     }
     $('help').style.display = input.locked ? 'none' : '';
     if (me.dead > 0) {
       me.dead -= dt;
       $('dead').style.display = 'flex'; $('dead').innerHTML = `YOU GOT SHORTED<br>Respawning in ${Math.ceil(me.dead)}…`;
-      if (me.dead <= 0) { me.hp = 100; me.x = START.x + rand(-3, 3); me.z = START.z; me.ammo = 30; $('dead').style.display = 'none'; }
+      if (me.dead <= 0) { me.hp = 100; me.x = START.x + rand(-3, 3); me.z = START.z; me.ammo = GUNS[me.gun].mag; $('dead').style.display = 'none'; }
     } else {
-      const m = input.move, sp = 7.2;
+      const m = input.move, sp = me.scoped ? 3.2 : me.gun === 'awp' ? 6.2 : 7.2;
       const fxv = -Math.sin(me.yaw), fzv = -Math.cos(me.yaw), rx = Math.cos(me.yaw), rz = -Math.sin(me.yaw);
       me.x += (fxv * m.y + rx * m.x) * sp * dt; me.z += (fzv * m.y + rz * m.x) * sp * dt;
       if (input.hit('jump') && me.y <= 0.001) me.vy = 6.2;
@@ -301,11 +337,23 @@ export function createFps(ctx) {
 
       // weapon
       me.cd -= dt;
-      if (me.reload > 0) { me.reload -= dt; if (me.reload <= 0) me.ammo = 30; }
-      else if ((input.hit('reload') && me.ammo < 30) || me.ammo <= 0) { me.reload = 1.4; sfx.reload(); }
-      else if (me.cd <= 0 && !won) {
+      const G = GUNS[me.gun];
+      if (input.hit('buy')) toggleBuy(!buyOpen);
+      if (buyOpen) { for (let i = 0; i < 5; i++) if (input.hit('w' + (i + 1))) buy(i); }
+      else { if (input.hit('w1')) equip('ak' in me.owned ? 'ak' : 'awp' in me.owned ? 'awp' : 'usp'); if (input.hit('w2')) equip('usp'); if (input.hit('w3') && 'awp' in me.owned) equip('awp'); }
+      if (G.scope && !buyOpen) { if (isTouch) { if (input.hit('scope')) me.scoped = !me.scoped; } else me.scoped = input.down('scope') && me.reload <= 0; } else me.scoped = false;
+      if (input.hit('nade') && me.nades > 0 && !buyOpen) {
+        me.nades--; camera.getWorldDirection(dir);
+        const g = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), new THREE.MeshStandardMaterial({ color: 0xc8501a, roughness: 0.6 })); scene.add(g);
+        nadesOut.push({ g, x: me.x, y: me.y + 1.5, z: me.z, vx: dir.x * 17, vy: dir.y * 17 + 5, vz: dir.z * 17, t: 1.7 });
+        ui.toast('Fire in the hole!'); sfx.reload();
+      }
+      if (me.reload > 0) { me.reload -= dt; if (me.reload <= 0) me.ammo = G.mag; }
+      else if ((input.hit('reload') && me.ammo < G.mag) || me.ammo <= 0) { me.reload = G.reload; me.scoped = false; sfx.reload(); }
+      else if (me.cd <= 0 && !won && !buyOpen) {
         const tg = aimTarget();
-        if (input.down('fire') || (isTouch && tg.e)) shoot(tg);
+        if (G.auto ? input.down('fire') : input.hit('fire') || (isTouch && input.down('fire'))) shoot(tg);
+        else if (isTouch && tg.e && !G.scope) shoot(tg);
       }
       // defuse
       const near = s.ph === 3 && Math.hypot(me.x - BOMB.x, me.z - BOMB.z) < 3.4;
@@ -318,7 +366,24 @@ export function createFps(ctx) {
       $('bar').style.display = me.defuse > 0 ? 'block' : 'none'; $('bar').firstChild.style.width = me.defuse * 100 + '%';
     }
 
+    // grenades
+    for (let i = nadesOut.length - 1; i >= 0; i--) {
+      const n = nadesOut[i]; n.t -= dt; n.vy -= 20 * dt;
+      const nx = n.x + n.vx * dt, nz = n.z + n.vz * dt, q = { x: nx, z: nz }; collide(q, 0.15, boxes, n.y);
+      if (Math.abs(q.x - nx) > 1e-4) n.vx *= -0.4; if (Math.abs(q.z - nz) > 1e-4) n.vz *= -0.4;
+      n.x = q.x; n.z = q.z; n.y += n.vy * dt;
+      if (n.y < 0.15) { n.y = 0.15; n.vy *= -0.35; n.vx *= 0.6; n.vz *= 0.6; }
+      n.g.position.set(n.x, n.y, n.z); n.g.rotation.x += dt * 9;
+      if (n.t <= 0) {
+        scene.remove(n.g); nadesOut.splice(i, 1);
+        coop.emit('nade', { x: +n.x.toFixed(1), z: +n.z.toFixed(1), n: ctx.name });
+        for (const e of coop.ents.values()) { const d = Math.hypot(e.x - n.x, e.z - n.z); if (d < 7) { const dm = Math.round(160 * (1 - d / 8)); coop.hit(e.id, dm, { n: ctx.name }); fx.text(`${dm}`, e.x, 2.2, e.z, '#ffb020', 0.4); } }
+        if (Math.hypot(me.x - n.x, me.z - n.z) < 4 && me.dead <= 0) { me.hp = Math.max(1, me.hp - 30); sfx.hurt(); }
+      }
+    }
     // camera + gun
+    const fovT = me.scoped ? 18 : 74; if (Math.abs(camera.fov - fovT) > 0.1) { camera.fov += (fovT - camera.fov) * Math.min(1, dt * 18); camera.updateProjectionMatrix(); }
+    gun.visible = !me.scoped; $('scopeov').style.display = me.scoped ? 'block' : 'none';
     pitchKick *= 0.8; recoil = Math.max(0, recoil - dt * 9);
     camera.position.set(me.x, me.y + 1.6 + Math.sin(bobT) * 0.035 - (me.dead > 0 ? 1.2 : 0), me.z);
     camera.rotation.set(me.pitch + pitchKick, me.yaw, 0);
@@ -334,6 +399,7 @@ export function createFps(ctx) {
     bomb.visible = s.ph === 3;
     if (s.ph !== lastPh) {
       if (lastPh >= 0 || s.ph > 0) {
+        if (s.ph >= 1 && s.ph <= 3) pay(1400 + s.ph * 500, 'round won');
         if (s.ph === 1 || s.ph === 2) ui.banner(`WAVE ${s.ph + 1}<small>${s.ph === 2 ? 'The Hedge Fund Manager has entered the chat' : 'More shorts incoming'}</small>`);
         if (s.ph === 3) { ui.banner('THE BOMB HAS BEEN PLANTED<small>Get to the KFC and defuse it</small>'); sfx.quest(); }
       }
@@ -349,10 +415,11 @@ export function createFps(ctx) {
         : s.ph === 3 ? `💣 DEFUSE THE ZINGER BOMB — 0:${String(Math.max(0, Math.ceil(s.bomb))).padStart(2, '0')}<small>Bombsite KFC (north)</small>` : 'Counter-Stags win';
     $('hp').textContent = Math.ceil(me.hp);
     $('ammo').textContent = me.reload > 0 ? '--' : me.ammo;
+    $('money').textContent = '$' + me.money; $('arm').textContent = Math.ceil(me.armor); $('nades').textContent = me.nades; $('gname').textContent = GUNS[me.gun].name;
     if (s.ph >= 4 && !won) {
       won = true; ui.banner(`BOMB DEFUSED<small>${s.by || 'Counter-Stags'} saved the chicken. Counter-Stags win.</small>`, 4000); ctx.win();
     }
   }
 
-  return { scene, camera, update, look: { bloom: [0.18, 0.4, 1.05], exposure: 0.7, vignette: 0.8, shadowRange: 42, shadowAhead: 18 }, dispose() { coop.dispose(); music(null); } };
+  return { scene, camera, update, look: { bloom: [0.18, 0.4, 1.05], exposure: 0.7, vignette: 0.8, shadowRange: 42, shadowAhead: 18 }, me, dispose() { coop.dispose(); music(null); } };
 }

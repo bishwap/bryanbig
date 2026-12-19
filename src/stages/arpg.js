@@ -9,7 +9,7 @@ import { FX, box, wall, makeDude, animDude, textSprite, emojiSprite, canvasTex, 
 function createArpg(ctx, cfg) {
   const { net, input, ui } = ctx;
   const scene = new THREE.Scene();
-  const iso = cfg.cam === 'iso';
+  const iso = cfg.cam === 'iso', wow = cfg.id === 'wow', d4 = cfg.id === 'd4';
   const camera = new THREE.PerspectiveCamera(iso ? 32 : 62, innerWidth / innerHeight, 0.1, 400);
   const fx = new FX(scene);
   const boxes = [];
@@ -27,27 +27,61 @@ function createArpg(ctx, cfg) {
   // ----- HUD -----
   ui.hud.className = 'rpg ' + (cfg.skin || '');
   ui.hud.innerHTML = `<div class="obj" id="obj"></div>
-    <div class="frame"><b>${ctx.name}</b> · ${cfg.className}<div class="hpb"><i id="hpb"></i></div></div>
+    <div class="frame"><b>${ctx.name}</b> · <span id="cls"></span><div class="hpb"><i id="hpb"></i></div>${wow ? '<div class="mpb"><i id="mpb"></i></div>' : ''}</div>
+    <div class="xp"><i id="xpb"></i><span id="xpt"></span></div><div class="castbar" id="cast"><i></i><span></span></div>
+    ${wow ? '<div class="qlog" id="qlog"></div><div class="chat" id="chat"></div><div class="roll" id="roll"></div>' : ''}
+    ${d4 ? '<div class="gold" id="gold"></div>' : ''}
     <div class="frame tgt" id="tgt"><span id="tn"></span><div class="hpb"><i id="thp"></i></div></div>
     <div class="globe"><i id="globe"></i></div>
     <div class="bar">${cfg.abilities.map((a, i) => `<div class="ab" title="${a.name}"><u>${i + 1}</u>${a.icon}<i id="cd${i}"></i></div>`).join('')}</div>
     <div class="prompt" id="prompt"></div><div class="dialog" id="dialog"></div><div class="vig" id="vig"></div><div class="dead" id="dead"></div>
-    <div class="help" id="help">${iso ? 'WASD move' : 'Click to lock mouse · WASD move · Mouse look'} · Hold click / 1 attack · 2 3 4 abilities · E talk</div>`;
+    <div class="help" id="help">${iso ? 'WASD move' : 'Click to lock mouse · WASD move · Mouse look'} · Hold click / 1 attack · 2 3 4 abilities · E talk${d4 ? ' · SPACE evade · walk over loot to pick it up' : ''}</div>`;
   const $ = (id) => ui.hud.querySelector('#' + id);
-  input.setButtons([...cfg.abilities.map((a, i) => ({ id: 'a' + (i + 1), label: a.icon, cls: (i === 0 ? 'big ' : '') + 'p' + (i + 1) })), { id: 'act', label: '💬', cls: 'p5' }]);
+  input.setButtons([...cfg.abilities.map((a, i) => ({ id: 'a' + (i + 1), label: a.icon, cls: (i === 0 ? 'big ' : '') + 'p' + (i + 1) })), { id: 'act', label: '💬', cls: 'p5' }, ...(d4 ? [{ id: 'dodge', label: '⤳', cls: 'p6' }] : [])]);
   input.lock(!iso);
   music(cfg.music);
   ui.banner(cfg.intro, 3200);
 
   // ----- player -----
-  const me = { x: cfg.spawn[0] + rand(-2, 2), z: cfg.spawn[1] + rand(-2, 2), r: Math.PI, hp: 100, dead: 0, cds: [0, 0, 0, 0], cast: 0, lastHurt: 9, target: null };
+  const me = { x: cfg.spawn[0] + rand(-2, 2), z: cfg.spawn[1] + rand(-2, 2), r: Math.PI, hp: 100, dead: 0, cds: [0, 0, 0, 0], cast: 0, lastHurt: 9, target: null, xp: 0, lvl: wow ? 60 : 1, mana: 100, bonus: 1, gold: 0, iframe: 0, dodgeCd: 0, dash: 0, dvx: 0, dvz: 0, casting: null };
   let camYaw = iso ? Math.PI / 4 : 0, camPitch = iso ? 0.82 : 0.32;
   const body = cfg.makeHero(); scene.add(body);
-  let won = false, lastPh = -1, dialogT = 0;
+  let won = false, lastPh = -1, dialogT = 0, rollT = 0, rollItem = null, myRoll = null, manaWarn = 0, chatT = 4;
+  const rolls = [], drops = [], qText = [];
+  const AFFIX = ['Molten', 'Vampiric', 'Overcooked', 'Michelin-Starred'];
+  const RAR = [{ n: 'Magic', c: '#6a8cff', h: 0x4a6cff, b: 0.03 }, { n: 'Rare', c: '#ffe14a', h: 0xffd020, b: 0.06 }, { n: 'Legendary', c: '#ff8a1f', h: 0xff7a10, b: 0.15 }];
+  const isElite = (e) => d4 && !cfg.kinds[e.k].boss && e.mhp > cfg.kinds[e.k].hp * 2;
+  const chat = (html) => { if (!wow) return; const c = $('chat'); const d = document.createElement('div'); d.innerHTML = html; c.appendChild(d); while (c.children.length > 6) c.firstChild.remove(); };
+  function gainXp(n) {
+    me.xp += n;
+    while (me.xp >= 150) {
+      me.xp -= 150; me.lvl++; me.bonus += 0.06; me.hp = 100; me.mana = 100; sfx.win();
+      fx.text(wow ? `DING! Level ${me.lvl}` : `LEVEL ${me.lvl}`, me.x, 3.2, me.z, '#ffe14a', 0.8); fx.ring(me.x, me.z, 4, 0xffe14a, 0.5); fx.burst(me.x, 1, me.z, 0xffe14a, 30, 7, 0.16);
+      ui.toast(wow ? `<b>DING!</b> You are now level ${me.lvl} (+6% damage)` : `<b>LEVEL UP</b> — level ${me.lvl}, +1 skill point (+6% damage)`);
+      chat(`<span style="color:#40ff40">[Guild] Linus: grats ${ctx.name}!</span>`);
+    }
+  }
+  function drop(kind, x, z, rar) {
+    const g = new THREE.Group(); let name = '';
+    if (kind === 'gold') { for (let i = 0; i < 4; i++) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.05, 10), new THREE.MeshStandardMaterial({ color: 0xffc830, metalness: 1, roughness: 0.3, emissive: 0x5a3a00 })); c.position.set(rand(-0.25, 0.25), 0.05 + i * 0.05, rand(-0.25, 0.25)); g.add(c); } }
+    else if (kind === 'orb') { const o = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 10), new THREE.MeshStandardMaterial({ color: 0xff2020, emissive: 0xff1010, emissiveIntensity: 2.5, roughness: 0.2 })); o.position.y = 0.5; g.add(o); }
+    else {
+      const R = RAR[rar]; name = cfg.loot[(Math.random() * cfg.loot.length) | 0].replace(/^[^:]*:\s*/, '');
+      const it = box(0.4, 0.4, 0.4, R.h, { y: 0.4, emissive: R.h, glow: 1.5 }); it.rotation.set(0.6, 0.6, 0); g.add(it);
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.22, rar === 2 ? 16 : 6, 8, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(R.h).multiplyScalar(2.5), transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); beam.position.y = rar === 2 ? 8 : 3; g.add(beam);
+      const t = textSprite(name, { size: 0.42, color: R.c }); t.position.y = 1.5; g.add(t);
+      if (rar === 2) { sfx.quest(); fx.ring(x, z, 2.5, R.h, 0.5); }
+    }
+    g.position.set(x, 0, z); scene.add(g); drops.push({ g, x, z, kind, rar, name, t: 0 });
+  }
 
   const coop = new Coop(ctx, cfg.id, scene, {
     makeEnemy(e) {
       const g = cfg.kinds[e.k].make();
+      if (isElite(e)) {
+        const t = textSprite(`${AFFIX[e.id % 4]} ${cfg.kinds[e.k].name}`, { size: 0.45, color: '#ffb020' }); t.position.y = 2.6; g.add(t);
+        const halo = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.15, 24), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff8a10).multiplyScalar(3), side: THREE.DoubleSide, transparent: true, opacity: 0.8 })); halo.rotation.x = -Math.PI / 2; halo.position.y = 0.06; g.add(halo);
+      }
       if (cfg.kinds[e.k].boss) { const t = textSprite(cfg.kinds[e.k].name, { size: 0.9, color: '#ff6a4a' }); t.position.y = cfg.kinds[e.k].height + 1; g.add(t); }
       return g;
     },
@@ -61,11 +95,12 @@ function createArpg(ctx, cfg) {
       e.t = (e.t || Math.random() * 6) + dt;
       const hop = kd.hop ? Math.abs(Math.sin(e.t * (e.moving ? 7 : 3))) * kd.hop : 0;
       e.obj.position.y = hop;
-      const s = (kd.scale || 1) * (e.flash > 0 ? 1.15 : 1) * (e.st ? 1.12 : 1);
+      const s = (kd.scale || 1) * (e.flash > 0 ? 1.15 : 1) * (e.st ? 1.12 : 1) * (isElite(e) ? 1.45 : 1);
       e.obj.scale.set(s, s * (kd.hop ? 1 - hop * 0.25 : 1), s);
       if (e.obj.userData.legL) animDude(e.obj, dt, e.moving, e.st);
     },
     animAvatar(a, p, dt, moving) { animDude(a.obj, dt, moving, 0); },
+    elite: (e) => isElite(e),
     onDie(m) {
       const kd = cfg.kinds[m.k];
       fx.burst(m.x, 1, m.z, kd.color, kd.boss ? 60 : 12, kd.boss ? 12 : 5, kd.boss ? 0.3 : 0.14);
@@ -73,6 +108,14 @@ function createArpg(ctx, cfg) {
       fx.text(loot, m.x, 2.4, m.z, cfg.lootColor, 0.55);
       if (m.by === net.id) { sfx.kill(); ui.toast(`You receive loot: <b style="color:${cfg.lootColor}">${loot}</b>`); }
       if (kd.boss) { sfx.boom(); ui.toast(`<b>${m.n || 'The party'}</b> has slain ${kd.name}!`); }
+      if (m.by === net.id) gainXp(kd.boss ? 400 : m.el ? 90 : 30);
+      if (wow && kd.boss) { rollItem = '[Wide Straw of the Kraken]'; rollT = 7; myRoll = null; rolls.length = 0; $('roll').style.display = 'block'; $('roll').innerHTML = `<b style="color:#a335ee">${rollItem}</b><small>Epic · Binds when picked up</small><div><button data-r="Need">🎲 Need${isTouch ? '' : ' [N]'}</button><button data-r="Greed">💰 Greed${isTouch ? '' : ' [G]'}</button></div>`; $('roll').querySelectorAll('button').forEach((b) => { b.onclick = () => doRoll(b.dataset.r); }); }
+      if (d4) {
+        const r = Math.random();
+        if (kd.boss) { for (let i = 0; i < 3; i++) drop('item', m.x + rand(-2, 2), m.z + rand(-2, 2), 2); for (let i = 0; i < 5; i++) drop('gold', m.x + rand(-3, 3), m.z + rand(-3, 3)); }
+        else if (m.el) { drop('item', m.x, m.z, Math.random() < 0.5 ? 2 : 1); drop('gold', m.x + 0.8, m.z + 0.4); }
+        else if (r < 0.2) drop('item', m.x, m.z, r < 0.03 ? 2 : r < 0.09 ? 1 : 0); else if (r < 0.6) drop('gold', m.x, m.z); else if (r < 0.78) drop('orb', m.x, m.z);
+      }
     },
     hostTick,
   });
@@ -83,15 +126,22 @@ function createArpg(ctx, cfg) {
     get kills() { return coop.shared.k - (coop.shared.k0 || 0); },
     spawn(k, x, z) {
       const kd = cfg.kinds[k];
-      const hp = kd.boss ? Math.round(kd.hp * (1 + 0.6 * (coop.players().length - 1))) : kd.hp;
+      const hp = kd.boss ? Math.round(kd.hp * (1 + 0.6 * (coop.players().length - 1))) : d4 && Math.random() < 0.14 ? kd.hp * 3 : kd.hp;
       return coop.spawn(k, x, z, hp, { cd: rand(0.3, 1), aoeT: 3 });
     },
     pack(k, n, x, z, spread) { for (let i = 0; i < n; i++) api.spawn(k, x + rand(-spread, spread), z + rand(-spread, spread)); },
     count: (k) => coop.count(k),
   };
 
+  function doRoll(kind) {
+    if (myRoll || rollT <= 0) return;
+    myRoll = kind; coop.emit('roll', { n: ctx.name, t: kind, v: 1 + ((Math.random() * 100) | 0) }); $('roll').querySelector('div').innerHTML = `You selected ${kind}`;
+  }
+  coop.on('roll', (m) => { rolls.push(m); chat(`<span style="color:#ffe14a">${m.n} rolls ${m.t} (${m.v}) for <b style="color:#a335ee">${rollItem}</b></span>`); sfx.ui(); });
   function hurt(d) {
     if (me.dead > 0 || won) return;
+    if (me.iframe > 0) { fx.text('Evaded', me.x, 2.6, me.z, '#9ad8ff', 0.4); return; }
+    if (me.casting && wow) me.casting.t = Math.min(me.casting.total, me.casting.t + 0.3);
     me.hp -= d; me.lastHurt = 0; sfx.hurt();
     $('vig').style.opacity = 0.6; setTimeout(() => { $('vig').style.opacity = 0; }, 200);
     if (me.hp <= 0) { me.hp = 0; me.dead = 4; ui.toast('You died. Release spirit…'); }
@@ -138,7 +188,7 @@ function createArpg(ctx, cfg) {
       e.r = Math.atan2(dx, dz);
       if (d > kd.range) { e.x += (dx / d) * kd.speed * dt; e.z += (dz / d) * kd.speed * dt; e.moving = true; }
       e.cd -= dt;
-      if (d <= kd.range + 0.4 && e.cd <= 0) { e.cd = kd.rate; e.st = 1; e.stT = 0.25; coop.emit('dmg', { to: t.id, d: kd.dmg }); }
+      if (d <= kd.range + 0.4 && e.cd <= 0) { e.cd = kd.rate; e.st = 1; e.stT = 0.25; coop.emit('dmg', { to: t.id, d: Math.round(kd.dmg * (isElite(e) ? 1.6 : 1)) }); }
       for (const o of list) {
         if (o === e) continue;
         const ox = e.x - o.x, oz = e.z - o.z, od = Math.hypot(ox, oz), min = (kd.radius || 0.7) + (cfg.kinds[o.k].radius || 0.7);
@@ -169,10 +219,18 @@ function createArpg(ctx, cfg) {
     }
     return best;
   }
-  function useAbility(i) {
+  function useAbility(i, cast) {
     const a = cfg.abilities[i];
-    if (me.cds[i] > 0 || me.dead > 0 || won) return;
-    const dmg = Math.round(a.dmg * rand(0.85, 1.2));
+    if (me.cds[i] > 0 || me.dead > 0 || won || (me.casting && !cast)) return;
+    const cost = wow ? a.mana ?? [0, 15, 20, 35][i] : 0;
+    if (me.mana < cost) { if (manaWarn <= 0) { ui.toast('<span style="color:#f66">Not enough mana</span>'); manaWarn = 1.5; } return; }
+    if (wow && a.type === 'big' && !cast) {
+      if (!pickTarget(a.range)) { ui.toast('No target in range'); return; }
+      me.casting = { i, t: 1.5, total: 1.5 }; return;
+    }
+    me.mana -= cost;
+    const crit = Math.random() < 0.2;
+    const dmg = Math.round(a.dmg * rand(0.85, 1.2) * me.bonus * (crit ? 2 : 1)), cs = crit ? '!' : '';
     if (a.type === 'bolt' || a.type === 'big') {
       const t = pickTarget(a.range);
       if (!t) { if (i > 0) ui.toast('No target in range'); return; }
@@ -184,11 +242,11 @@ function createArpg(ctx, cfg) {
         fx.text(a.shout || a.name, t.x, 3.4, t.z, '#fff', 0.5);
       } else { fx.beam(from, to, a.color, 0.14, 0.12); fx.burst(t.x, 1.1, t.z, a.color, 4, 3, 0.1); sfx.bolt(); }
       coop.hit(t.id, dmg, { n: ctx.name });
-      fx.text(String(dmg), t.x + rand(-0.4, 0.4), 2.2, t.z, a.type === 'big' ? '#ffb020' : '#fff', a.type === 'big' ? 0.7 : 0.42);
+      fx.text(dmg + cs, t.x + rand(-0.4, 0.4), 2.2, t.z, a.type === 'big' ? '#ffb020' : crit ? '#ffe14a' : '#fff', a.type === 'big' ? 0.7 : crit ? 0.62 : 0.42);
       coop.emit('pfx', { k: 'bolt', a: [me.x, me.z], b: [t.x, t.z], c: a.color });
     } else if (a.type === 'nova') {
       fx.ring(me.x, me.z, a.r, a.color, 0.35); sfx.nova();
-      for (const e of coop.ents.values()) if (Math.hypot(e.x - me.x, e.z - me.z) < a.r + 0.8) { coop.hit(e.id, dmg, { n: ctx.name }); fx.text(String(dmg), e.x, 2.2, e.z, '#ffe14a', 0.45); }
+      for (const e of coop.ents.values()) if (Math.hypot(e.x - me.x, e.z - me.z) < a.r + 0.8) { coop.hit(e.id, dmg, { n: ctx.name }); fx.text(dmg + cs, e.x, 2.2, e.z, '#ffe14a', crit ? 0.62 : 0.45); }
       coop.emit('pfx', { k: 'nova', a: [me.x, me.z], r: a.r, c: a.color });
     } else if (a.type === 'heal') {
       me.hp = Math.min(100, me.hp + a.amt); sfx.heal(); fx.burst(me.x, 1, me.z, 0x55ff88, 12, 3);
@@ -215,7 +273,13 @@ function createArpg(ctx, cfg) {
       const m = input.move;
       const fxv = -Math.sin(camYaw), fzv = -Math.cos(camYaw), rx = Math.cos(camYaw), rz = -Math.sin(camYaw);
       const vx = fxv * m.y + rx * m.x, vz = fzv * m.y + rz * m.x;
-      if (Math.hypot(vx, vz) > 0.1) {
+      if (d4 && input.hit('dodge') && me.dodgeCd <= 0) {
+        const l = Math.hypot(vx, vz); me.dvx = l > 0.1 ? vx / l : Math.sin(me.r); me.dvz = l > 0.1 ? vz / l : Math.cos(me.r);
+        me.dash = 0.2; me.iframe = 0.45; me.dodgeCd = 4; sfx.bolt(); fx.burst(me.x, 0.8, me.z, 0xd0d8e0, 10, 4, 0.1);
+      }
+      if (me.dash > 0) { me.dash -= dt; me.x += me.dvx * 30 * dt; me.z += me.dvz * 30 * dt; moving = true; }
+      else if (Math.hypot(vx, vz) > 0.1) {
+        if (me.casting) { me.casting = null; ui.toast('<span style="color:#f66">Interrupted</span>'); }
         me.x += vx * 7.5 * dt; me.z += vz * 7.5 * dt; moving = true;
         if (me.cast <= 0) me.r = angLerp(me.r, Math.atan2(vx, vz), Math.min(1, dt * 12));
       }
@@ -225,7 +289,42 @@ function createArpg(ctx, cfg) {
       if (input.down('a1')) useAbility(0);
       for (let i = 1; i < 4; i++) if (input.hit('a' + (i + 1))) useAbility(i);
     }
-    me.cast -= dt;
+    me.cast -= dt; me.iframe -= dt; me.dodgeCd -= dt; manaWarn -= dt;
+    if (wow) me.mana = Math.min(100, me.mana + 7 * dt);
+    if (me.casting) {
+      me.casting.t -= dt; me.cast = 0.2;
+      if (me.dead > 0) me.casting = null;
+      else if (me.casting.t <= 0) { const ci = me.casting.i; me.casting = null; useAbility(ci, true); }
+    }
+    const cb = $('cast'); cb.style.display = me.casting ? 'block' : 'none';
+    if (me.casting) { cb.firstChild.style.width = (1 - me.casting.t / me.casting.total) * 100 + '%'; cb.lastChild.textContent = cfg.abilities[me.casting.i].name; }
+    // ground loot
+    for (let i = drops.length - 1; i >= 0; i--) {
+      const dr = drops[i]; dr.t += dt; dr.g.rotation.y += dt * 1.5;
+      const dd = Math.hypot(dr.x - me.x, dr.z - me.z);
+      if (dr.kind !== 'item' && dd < 5 && dd > 0.1) { dr.x += ((me.x - dr.x) / dd) * 9 * dt; dr.z += ((me.z - dr.z) / dd) * 9 * dt; dr.g.position.set(dr.x, 0, dr.z); }
+      if (dd < 1.3 && me.dead <= 0 && dr.t > 0.3) {
+        if (dr.kind === 'gold') { const n = 20 + ((Math.random() * 60) | 0); me.gold += n; fx.text(`+${n} gold`, me.x, 2.4, me.z, '#ffd54a', 0.38); sfx.pickup(); }
+        else if (dr.kind === 'orb') { me.hp = Math.min(100, me.hp + 30); fx.text('+30', me.x, 2.4, me.z, '#ff6a6a', 0.45); sfx.heal(); }
+        else { const R = RAR[dr.rar]; me.bonus += R.b; sfx.quest(); ui.toast(`Equipped <b style="color:${R.c}">${R.n}: ${dr.name}</b> (+${Math.round(R.b * 100)}% damage)`); fx.burst(me.x, 1, me.z, R.h, 16, 5, 0.14); }
+        scene.remove(dr.g); drops.splice(i, 1);
+      } else if (dr.t > 60) { scene.remove(dr.g); drops.splice(i, 1); }
+    }
+    // loot roll + zone chat
+    if (wow) {
+      if (rollT > 0) {
+        if (input.hit('need')) doRoll('Need'); if (input.hit('greed')) doRoll('Greed');
+        rollT -= dt;
+        if (rollT < 2.5 && !myRoll) doRoll('Greed');
+        if (rollT <= 0) {
+          const best = rolls.filter((r) => r.t === 'Need').sort((a, b) => b.v - a.v)[0] || rolls.sort((a, b) => b.v - a.v)[0];
+          if (best) { chat(`<span style="color:#ffe14a"><b>${best.n}</b> won <b style="color:#a335ee">${rollItem}</b></span>`); ui.toast(`<b>${best.n}</b> receives loot: <b style="color:#a335ee">${rollItem}</b>`); }
+          $('roll').style.display = 'none';
+        }
+      }
+      chatT -= dt;
+      if (chatT <= 0) { chatT = rand(7, 12); chat(cfg.chatter[(Math.random() * cfg.chatter.length) | 0]); }
+    }
     for (let i = 0; i < 4; i++) {
       me.cds[i] = Math.max(0, me.cds[i] - dt);
       const pct = (me.cds[i] / cfg.abilities[i].cd) * 100;
@@ -267,16 +366,24 @@ function createArpg(ctx, cfg) {
 
     // frames
     $('hpb').style.width = me.hp + '%'; $('globe').style.height = me.hp + '%';
+    $('xpb').style.width = (me.xp / 150) * 100 + '%'; $('xpt').textContent = `Level ${me.lvl} · ${Math.round(me.bonus * 100)}% damage`;
+    $('cls').textContent = cfg.className.replace(/Lvl \d+/, 'Lvl ' + me.lvl);
+    if (wow) {
+      $('mpb').style.width = me.mana + '%';
+      if (phase) qText[s.ph] = phase.text(api);
+      $('qlog').innerHTML = '<b>Quest Log</b>' + cfg.phases.slice(0, s.ph + 1).map((p, i) => `<div class="${i < s.ph ? 'dn' : ''}">${i < s.ph ? '✓' : '•'} ${qText[i] || p.text(api)}</div>`).join('');
+    }
+    if (d4) $('gold').innerHTML = `<b>${me.gold}</b> gold${me.dodgeCd > 0 ? ` · evade ${Math.ceil(me.dodgeCd)}s` : ' · evade ready'}`;
     let tg = coop.ents.get(me.target);
     for (const e of coop.ents.values()) if (cfg.kinds[e.k].boss) tg = e;
     if (!tg) tg = pickTarget(16);
     $('tgt').style.display = tg ? 'block' : 'none';
     if (tg) { $('tn').textContent = cfg.kinds[tg.k].name; $('thp').style.width = clamp((tg.hp / tg.mhp) * 100, 0, 100) + '%'; }
 
-    if (s.ph >= cfg.phases.length && !won) { won = true; ui.banner(cfg.winText, 4000); ctx.win(); }
+    if (s.ph >= cfg.phases.length && !won && rollT <= 0) { won = true; ui.banner(cfg.winText, 4000); ctx.win(); }
   }
 
-  return { scene, camera, update, look: cfg.look, dispose() { coop.dispose(); music(null); } };
+  return { scene, camera, update, look: cfg.look, me, drops, dispose() { coop.dispose(); music(null); } };
 }
 
 // =====================================================================
@@ -317,6 +424,16 @@ export function createWow(ctx) {
     deathText: 'YOU HAVE DIED', spawn: [0, 12], bounds: [-58, 58, -98, 30],
     loot: ['[Tapioca Pearl]', '[LTT Screwdriver]', '[Dropped RTX 5090]', '[Brown Sugar Syrup]', '[Thermal Paste]', '[Slightly Used Water Bottle]', '[Wide Straw of Power]'],
     lootColor: '#a335ee', aoeColor: 0x6b3a1a, beaconColor: 0xffe14a,
+    chatter: [
+      '<span style="color:#ffc0c0">[2. Trade] Linus: WTS [Slightly Used Water Bottle] lttstore.com</span>',
+      '<span style="color:#ffc0c0">[1. General] Elonmusk: anyone seen Mankrik\'s wife? asking for a rocket</span>',
+      '<span style="color:#ffc0c0">[2. Trade] Colonel: WTS 11 [Herbs] and [Spices], no lowballers</span>',
+      '<span style="color:#ffc0c0">[4. LookingForGroup] Takumi: LFM Boba Kraken, need 1 healer, have tofu</span>',
+      '<span style="color:#ffc0c0">[1. General] Gordon: this boba is RAW</span>',
+      '<span style="color:#40ff40">[Guild] Bryan: is the bucks weekend BoP or BoE?</span>',
+      '<span style="color:#ffc0c0">[2. Trade] Elonmusk: WTB [Twitter] 44b gold, pst</span>',
+      '<span style="color:#ff80ff">[Linus] whispers: speaking of raids, this raid is sponsored by…</span>',
+    ],
     build(scene, boxes, gfx) {
       scene.fog = new THREE.Fog(0xa9c8e0, 90, 380);
       const sd = gfx.sky(scene, { elevation: 22, azimuth: 150, turbidity: 3, rayleigh: 1.1, envIntensity: 0.6 });
