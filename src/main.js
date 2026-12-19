@@ -18,6 +18,7 @@ const STAGES = [
     desc: 'Take your Tesla down Mt Akina. Finish top 3 against the tofu shop AE86.' },
 ];
 
+const DEV = new URLSearchParams(location.search).has('dev');
 const $ = (s) => document.querySelector(s);
 const canvas = $('#c'), screen = $('#screen'), hud = $('#hud');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isTouch, powerPreference: 'high-performance' });
@@ -89,7 +90,7 @@ function hub() {
     const done = store.done;
     const all = STAGES.every((s) => done[s.id]);
     const cards = STAGES.map((s, i) => {
-      const locked = i > 0 && !done[STAGES[i - 1].id];
+      const locked = !DEV && i > 0 && !done[STAGES[i - 1].id];
       const here = [...net.peers.values()].filter((p) => p.st === s.id).map((p) => esc(p.n));
       return `<button class="card ${locked ? 'locked' : ''} ${done[s.id] ? 'done' : ''}" data-i="${i}" ${locked ? 'disabled' : ''}>
         <span class="n">${s.n} · unlocks ${s.reward}</span><span class="em">${s.em}</span><h3>${s.title}</h3><p>${s.desc}</p>
@@ -104,6 +105,7 @@ function hub() {
       <p class="sub">Everyone on the same squad code plays together. Jump into a stage — mates can join mid-game.</p>
       <div class="cards">${cards}</div><div class="roster">${roster}</div>
       <div class="hubbar"><button class="btn small ghost" id="share">Copy invite link</button>
+      ${DEV ? '<button class="btn small ghost" id="devreset">DEV: reset progress</button><button class="btn small ghost" id="devall">DEV: unlock everything</button>' : ''}
       ${Object.keys(done).length ? `<button class="btn small ghost" id="inv">${all ? '📜 Open the full invitation' : 'View unlocked intel'}</button>` : ''}</div></div>`);
     screen.scrollTop = y;
     screen.querySelectorAll('.card').forEach((c) => { c.onclick = () => startStage(STAGES[+c.dataset.i]); });
@@ -111,6 +113,10 @@ function hub() {
       const url = `${location.origin}${location.pathname}?room=${net.room}`;
       navigator.clipboard?.writeText(url).then(() => ui.toast('Link copied'), () => prompt('Copy this link', url));
     };
+    if (DEV) {
+      $('#devreset').onclick = () => { localStorage.removeItem('bq_done'); render(); };
+      $('#devall').onclick = () => { STAGES.forEach((x) => store.mark(x.id)); render(); };
+    }
     if ($('#inv')) $('#inv').onclick = () => { clearInterval(hubTimer); invitation(); };
   };
   render();
@@ -130,6 +136,10 @@ function startStage(def) {
   stage = def.make(ctx);
   const q = document.createElement('button'); q.className = 'quit'; q.textContent = '✕ Lobby'; q.onclick = ctx.quit;
   hud.appendChild(q);
+  if (DEV) {
+    const d = document.createElement('button'); d.className = 'quit'; d.id = 'devwin'; d.style.left = '110px'; d.textContent = 'DEV: skip to win';
+    d.onclick = () => win(def); hud.appendChild(d);
+  }
   resize();
 }
 function endStage() {
