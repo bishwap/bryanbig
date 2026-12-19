@@ -38,15 +38,16 @@ export function animeChar({ model = 'maid_a', height = 1.7, fallback = null, tin
     if (!tpl) return;
     const m = cloneSkinned(tpl), s = height / tpl.userData.h;
     m.scale.setScalar(s); m.rotation.y = Math.PI;
-    const rig = {};
+    const rig = {}, own = [];
     for (const [k, n] of Object.entries(BONES)) { rig[k] = m.getObjectByName(n); if (rig[k]) rig[k].userData.q0 = rig[k].quaternion.clone(); }
     m.traverse((o) => {
       if (!o.isSkinnedMesh) return;
-      for (const [key, col] of Object.entries(tint)) if (o.material.name.includes(key)) { o.material = o.material.clone(); o.material.color.set(col); }
+      for (const [key, col] of Object.entries(tint)) if (o.material.name.includes(key)) { o.material = o.material.clone(); o.material.color.set(col); own.push(o.material); }
     });
     if (fallback) { g.remove(fallback); if (g.userData.keep) for (const k of g.userData.keep) g.add(k); }
     g.add(m); g.userData.rig = rig; g.userData.model = m; g.userData.t = Math.random() * 6;
     dress?.(rig, m, 1 / s);
+    g.userData.dispose = () => { own.forEach((x) => x.dispose()); m.traverse((o) => o.isSkinnedMesh && o.skeleton.dispose()); };
   });
   return g;
 }

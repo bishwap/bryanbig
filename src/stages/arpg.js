@@ -87,7 +87,7 @@ function createArpg(ctx, cfg) {
     if (!upPending) { el.style.display = 'none'; upOffer = null; return; }
     if (!upOffer) upOffer = [...UPS].sort(() => Math.random() - 0.5).slice(0, 3);
     el.innerHTML = `<h3>LEVEL UP: pick an upgrade${upPending > 1 ? ` (${upPending})` : ''}</h3>` + upOffer.map((u, i) => `<button data-i="${i}"><span>${u.i}</span><b>${isTouch ? '' : i + 7 + ' · '}${u.n}</b><small>${u.d}</small></button>`).join('');
-    el.style.display = 'block';
+    el.style.display = 'block'; if (document.pointerLockElement) document.exitPointerLock();
     el.querySelectorAll('button').forEach((b) => { b.onclick = () => takeUp(+b.dataset.i); });
   }
   function takeUp(i) {
@@ -418,6 +418,7 @@ function createArpg(ctx, cfg) {
       if (me.dead > 0) me.casting = null;
       else if (me.casting.t <= 0) { const ci = me.casting.i; me.casting = null; useAbility(ci, true); }
     }
+    if (upOffer) { const busy = (cfg.classes && !me.cls) || dialogT > 0 || rollT > 0; $('upick').style.display = busy ? 'none' : 'block'; }
     const cb = $('cast'); cb.style.display = me.casting ? 'block' : 'none';
     if (me.casting) { cb.firstChild.style.width = (1 - me.casting.t / me.casting.total) * 100 + '%'; cb.lastChild.textContent = abil[me.casting.i].name; }
     // ground loot

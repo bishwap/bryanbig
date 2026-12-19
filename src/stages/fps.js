@@ -263,7 +263,7 @@ export function createFps(ctx) {
         s.bt -= dt;
         if (s.bt <= 0) { s.sp = s.ph; s.bt = -1; s.mh = 100; spawnWave(s.ph); }
       } else if (coop.count() === 0) { s.ph++; s.mh = 100; }
-      else if (s.mh <= 0) { for (const e of [...coop.ents.values()]) { if (e.obj) scene.remove(e.obj); coop.ents.delete(e.id); } s.sp = -1; s.bt = BUY_TIME; s.mh = 100; coop.emit('lost'); }
+      else if (s.mh <= 0) { for (const e of [...coop.ents.values()]) { if (e.obj) { scene.remove(e.obj); e.obj.userData.dispose?.(); } coop.ents.delete(e.id); } s.sp = -1; s.bt = BUY_TIME; s.mh = 100; coop.emit('lost'); }
     }
     for (const e of coop.ents.values()) {
       let t = coop.nearestPlayer(e.x, e.z);

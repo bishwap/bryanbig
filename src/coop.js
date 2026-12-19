@@ -83,7 +83,7 @@ export class Coop {
       e.tx = x; e.tz = z; e.tr = r; e.hp = hp; e.mhp = mhp; e.st = st;
       if (id >= this.nextId) this.nextId = id + 1;
     }
-    for (const [id, e] of this.ents) if (!seen.has(id)) { if (e.obj) this.scene.remove(e.obj); this.ents.delete(id); }
+    for (const [id, e] of this.ents) if (!seen.has(id)) { if (e.obj) { this.scene.remove(e.obj); e.obj.userData.dispose?.(); } this.ents.delete(id); }
   }
 
   update(dt, extraState = {}) {
