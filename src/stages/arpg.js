@@ -14,6 +14,7 @@ function createArpg(ctx, cfg) {
   const fx = new FX(scene);
   const boxes = [];
   const world = cfg.build(scene, boxes, ctx.gfx) || {};
+  const abil = [...cfg.abilities]; if (cfg.sig) abil.push(cfg.sig); else if (cfg.classes) abil.push({ icon: '❔', name: 'Class move', type: 'none', cd: 1, locked: true });
   const gates = world.gates || [], nodes = world.nodes || [];
 
   const npcs = (cfg.npcs || []).map((n) => {
@@ -35,17 +36,17 @@ function createArpg(ctx, cfg) {
     ${d4 ? '<div class="gold" id="gold"></div>' : ''}
     <div class="frame tgt" id="tgt"><span id="tn"></span><div class="hpb"><i id="thp"></i></div></div>
     <div class="globe"><i id="globe"></i></div>
-    <div class="bar">${cfg.abilities.map((a, i) => `<div class="ab" title="${a.name}"><u>${i + 1}</u>${a.icon}<i id="cd${i}"></i></div>`).join('')}</div>
-    <div class="prompt" id="prompt"></div><div class="dialog" id="dialog"></div><div class="vig" id="vig"></div><div class="dead" id="dead"></div>
-    <div class="help" id="help">${iso ? 'WASD move' : 'Click to lock mouse · WASD move · Mouse look'} · Hold click / 1 attack · 2 3 4 abilities · E talk${d4 ? ' · SPACE evade · walk over loot to pick it up' : ''}</div>`;
+    <div class="bar">${abil.map((a, i) => `<div class="ab" title="${a.name}"><u>${i + 1}</u>${a.icon}<i id="cd${i}"></i></div>`).join('')}</div>
+    <div class="upick" id="upick"></div><div class="ups" id="ups"></div><div class="prompt" id="prompt"></div><div class="dialog" id="dialog"></div><div class="vig" id="vig"></div><div class="dead" id="dead"></div>
+    <div class="help" id="help">${iso ? 'WASD move' : 'Click to lock mouse · WASD move · Mouse look'} · Hold click / 1 attack · 2 3 4 5 abilities · 7 8 9 pick an upgrade · E talk${d4 ? ' · SPACE evade · walk over loot to pick it up' : ''}</div>`;
   const $ = (id) => ui.hud.querySelector('#' + id);
-  input.setButtons([...cfg.abilities.map((a, i) => ({ id: 'a' + (i + 1), label: a.icon, cls: (i === 0 ? 'big ' : '') + 'p' + (i + 1) })), { id: 'act', label: '💬', cls: 'p5' }, ...(d4 ? [{ id: 'dodge', label: '⤳', cls: 'p6' }] : []), ...(cfg.mount ? [{ id: 'mount', label: '🚙', cls: 'p6' }] : [])]);
+  input.setButtons([...abil.map((a, i) => ({ id: 'a' + (i + 1), label: a.icon, cls: (i === 0 ? 'big ' : '') + 'p' + (i === 4 ? 7 : i + 1) })), { id: 'act', label: '💬', cls: 'p5' }, ...(d4 ? [{ id: 'dodge', label: '⤳', cls: 'p6' }] : []), ...(cfg.mount ? [{ id: 'mount', label: '🚙', cls: 'p6' }] : [])]);
   input.lock(!iso);
   music(cfg.music);
   ui.banner(cfg.intro, 3200);
 
   // ----- player -----
-  const me = { x: cfg.spawn[0] + rand(-2, 2), z: cfg.spawn[1] + rand(-2, 2), r: Math.PI, hp: 100, dead: 0, cds: [0, 0, 0, 0], cast: 0, lastHurt: 9, target: null, xp: 0, lvl: wow ? 60 : 1, mana: cfg.manaStart ?? 100, cls: null, mt: false, bonus: 1, gold: 0, iframe: 0, dodgeCd: 0, dash: 0, dvx: 0, dvz: 0, casting: null };
+  const me = { x: cfg.spawn[0] + rand(-2, 2), z: cfg.spawn[1] + rand(-2, 2), r: Math.PI, hp: 100, dead: 0, cds: [0, 0, 0, 0, 0], cast: 0, lastHurt: 9, target: null, xp: 0, lvl: wow ? 60 : 1, mana: cfg.manaStart ?? 100, cls: null, mt: false, bonus: 1, gold: 0, iframe: 0, dodgeCd: 0, dash: 0, dvx: 0, dvz: 0, casting: null };
   let camYaw = iso ? Math.PI / 4 : 0, camPitch = iso ? 0.82 : 0.32;
   const body = cfg.makeHero(); scene.add(body);
   const mountObj = cfg.mount ? cfg.mount.make() : null; if (mountObj) { mountObj.visible = false; scene.add(mountObj); }
@@ -54,6 +55,7 @@ function createArpg(ctx, cfg) {
     if (me.cls) return; me.cls = cfg.classes[i]; $('cpick').style.display = 'none'; sfx.quest();
     body.userData.torso.material.color.set(me.cls.color);
     ui.toast(`You are a <b>${me.cls.name}</b>. ${me.cls.desc}`);
+    if (me.cls.sig) { abil[4] = me.cls.sig; const el = ui.hud.querySelectorAll('.bar .ab')[4]; el.title = me.cls.sig.name; el.childNodes[1].textContent = me.cls.sig.icon; const tb = input.touchRoot.querySelector('[data-id=a5]'); if (tb) tb.firstChild.textContent = me.cls.sig.icon; ui.toast(`<b>Class move (5):</b> ${me.cls.sig.icon} ${me.cls.sig.name}`); }
   }
   if (cfg.classes) $('cpick').querySelectorAll('button').forEach((b) => { b.onclick = () => pickClass(+b.dataset.i); });
   let zoneName = cfg.zone, unlocked = -1;
@@ -65,10 +67,38 @@ function createArpg(ctx, cfg) {
   const RAR = [{ n: 'Magic', c: '#6a8cff', h: 0x4a6cff, b: 0.03 }, { n: 'Rare', c: '#ffe14a', h: 0xffd020, b: 0.06 }, { n: 'Legendary', c: '#ff8a1f', h: 0xff7a10, b: 0.15 }];
   const isElite = (e) => d4 && !cfg.kinds[e.k].boss && e.mhp > cfg.kinds[e.k].hp * 2;
   const chat = (html) => { if (!wow) return; const c = $('chat'); const d = document.createElement('div'); d.innerHTML = html; c.appendChild(d); while (c.children.length > 6) c.firstChild.remove(); };
+  const up = { dmg: 1, cd: 1, crit: 0, leech: 0, multi: 0, area: 1, take: 1, spd: 1, cost: 1, regen: 0 };
+  const UPS = [
+    { i: '🍗', n: 'KFC Bucket', d: '+15% damage', f: () => { up.dmg += 0.15; } },
+    { i: '🤖', n: 'Android Update', d: 'Cooldowns 14% shorter', f: () => { up.cd *= 0.86; } },
+    { i: '🩺', n: "House MD: It's Never Lupus", d: '+12% crit chance', f: () => { up.crit += 0.12; } },
+    { i: '🥩', n: 'Wagyu Marbling', d: 'Heal for 5% of damage dealt', f: () => { up.leech += 0.05; } },
+    { i: '🎾', n: 'Tennis Arm', d: 'Basic attack hits +1 extra enemy', f: () => { up.multi++; } },
+    { i: '🎤', n: 'Glee Chorus', d: 'Area moves 25% bigger', f: () => { up.area += 0.25; } },
+    { i: '🍲', n: 'Hotpot Broth', d: 'Take 12% less damage', f: () => { up.take *= 0.88; } },
+    { i: '⚡', n: 'Ludicrous Mode', d: '+12% move speed', f: () => { up.spd += 0.12; } },
+    ...(wow ? [{ i: '☀️', n: 'Solar Panels', d: `Slowly recharge ${cfg.manaName || 'mana'} for free`, f: () => { up.regen += 2.5; } }, { i: '💉', n: 'Insulin Pump', d: `Moves cost 20% less ${cfg.manaName || 'mana'}`, f: () => { up.cost *= 0.8; } }]
+      : [{ i: '🍎', n: 'Anti-Apple Rage', d: '+25% damage to bosses and elites', f: () => { up.rage = (up.rage || 0) + 0.25; } }]),
+  ];
+  let upPending = 0, upOffer = null; const upTaken = [];
+  function showUps() {
+    const el = $('upick');
+    if (!upPending) { el.style.display = 'none'; upOffer = null; return; }
+    if (!upOffer) upOffer = [...UPS].sort(() => Math.random() - 0.5).slice(0, 3);
+    el.innerHTML = `<h3>LEVEL UP: pick an upgrade${upPending > 1 ? ` (${upPending})` : ''}</h3>` + upOffer.map((u, i) => `<button data-i="${i}"><span>${u.i}</span><b>${isTouch ? '' : i + 7 + ' · '}${u.n}</b><small>${u.d}</small></button>`).join('');
+    el.style.display = 'block';
+    el.querySelectorAll('button').forEach((b) => { b.onclick = () => takeUp(+b.dataset.i); });
+  }
+  function takeUp(i) {
+    if (!upOffer?.[i]) return; const u = upOffer[i]; u.f(); upTaken.push(u.i); upPending--; upOffer = null; sfx.pickup();
+    ui.toast(`<b>${u.i} ${u.n}</b>: ${u.d}`); $('ups').textContent = upTaken.join(''); showUps();
+  }
+  const strike = (e, d) => { if (up.rage && (cfg.kinds[e.k].boss || isElite(e))) d = Math.round(d * (1 + up.rage)); coop.hit(e.id, d, { n: ctx.name }); if (up.leech && me.dead <= 0) me.hp = Math.min(100, me.hp + d * up.leech); return d; };
+  const zones = [];
   function gainXp(n) {
     me.xp += n;
-    while (me.xp >= 150) {
-      me.xp -= 150; me.lvl++; me.bonus += 0.06; me.hp = 100; me.mana = 100; sfx.win();
+    while (me.xp >= 120) {
+      me.xp -= 120; me.lvl++; me.bonus += 0.06; upPending++; showUps(); me.hp = 100; me.mana = 100; sfx.win();
       fx.text(wow ? `DING! Level ${me.lvl}` : `LEVEL ${me.lvl}`, me.x, 3.2, me.z, '#ffe14a', 0.8); fx.ring(me.x, me.z, 4, 0xffe14a, 0.5); fx.burst(me.x, 1, me.z, 0xffe14a, 30, 7, 0.16);
       ui.toast(wow ? `<b>DING!</b> You are now level ${me.lvl} (+6% damage)` : `<b>LEVEL UP</b> — level ${me.lvl}, +1 skill point (+6% damage)`);
       chat(`<span style="color:#40ff40">[Guild] Linus: grats ${ctx.name}!</span>`);
@@ -158,7 +188,7 @@ function createArpg(ctx, cfg) {
     if (me.iframe > 0) { fx.text('Evaded', me.x, 2.6, me.z, '#9ad8ff', 0.4); return; }
     if (me.casting && wow) me.casting.t = Math.min(me.casting.total, me.casting.t + 0.3);
     if (me.mt) { me.mt = false; ui.toast('Dismounted'); }
-    d *= me.cls?.take ?? 1;
+    d *= (me.cls?.take ?? 1) * up.take;
     me.hp -= d; me.lastHurt = 0; sfx.hurt();
     $('vig').style.opacity = 0.6; setTimeout(() => { $('vig').style.opacity = 0; }, 200);
     if (me.hp <= 0) { me.hp = 0; me.dead = 4; ui.toast('You died. Release spirit…'); }
@@ -173,6 +203,7 @@ function createArpg(ctx, cfg) {
   });
   coop.on('pfx', (m) => {
     if (m.k === 'mend') { fx.text(m.t, m.a[0], 3, m.a[1], '#8aff8a', 0.4); fx.ring(m.a[0], m.a[1], 6, 0x55ff88); return; }
+    if (m.k === 'zone') { zones.push({ x: m.a[0], z: m.a[1], r: m.r, t: m.t, c: m.c, heal: m.amt, mine: m.f === net.id, dmg: m.d, tick: 0 }); return; }
     if (m.f === net.id) return;
     if (m.k === 'bolt') fx.beam(new THREE.Vector3(m.a[0], 1.3, m.a[1]), new THREE.Vector3(m.b[0], 1, m.b[1]), m.c, 0.15, 0.12);
     if (m.k === 'nova') fx.ring(m.a[0], m.a[1], m.r, m.c, 0.35);
@@ -244,19 +275,20 @@ function createArpg(ctx, cfg) {
     return best;
   }
   function useAbility(i, cast) {
-    const a = cfg.abilities[i];
+    const a = abil[i];
     if (me.cds[i] > 0 || me.dead > 0 || won || (me.casting && !cast)) return;
     if (a.unlock > sh().ph) { if (manaWarn <= 0) { ui.toast(`🔒 ${a.name} unlocks further down the road`); manaWarn = 1.5; } return; }
     if (me.mt) me.mt = false;
-    const cost = wow ? a.mana ?? [0, 15, 20, 35][i] : 0;
+    if (a.locked) return;
+    const cost = wow ? Math.round((a.mana ?? [0, 15, 20, 35, 20][i]) * up.cost) : 0;
     if (me.mana < cost) { if (manaWarn <= 0) { ui.toast(`<span style="color:#f66">Not enough ${MN}</span>`); manaWarn = 1.5; } return; }
     if (wow && a.type === 'big' && !cast) {
       if (!pickTarget(a.range)) { ui.toast('No target in range'); return; }
       me.casting = { i, t: 1.5, total: 1.5 }; return;
     }
     me.mana -= cost;
-    const crit = Math.random() < 0.2;
-    const dmg = Math.round(a.dmg * rand(0.85, 1.2) * me.bonus * (me.cls?.dmg ?? 1) * (crit ? 2 : 1)), cs = crit ? '!' : '';
+    const crit = Math.random() < 0.2 + up.crit;
+    const dmg = Math.round((a.dmg || 0) * rand(0.85, 1.2) * me.bonus * up.dmg * (me.cls?.dmg ?? 1) * (crit ? 2 : 1)), cs = crit ? '!' : '';
     if (a.type === 'bolt' || a.type === 'big') {
       const t = pickTarget(a.range);
       if (!t) { if (i > 0) ui.toast('No target in range'); return; }
@@ -267,21 +299,53 @@ function createArpg(ctx, cfg) {
         fx.beam(top, to, a.color, 0.35, 0.5); fx.burst(t.x, 1, t.z, a.color, 24, 8, 0.2); sfx.boom();
         fx.text(a.shout || a.name, t.x, 3.4, t.z, '#fff', 0.5);
       } else { fx.beam(from, to, a.color, 0.14, 0.12); fx.burst(t.x, 1.1, t.z, a.color, 4, 3, 0.1); sfx.bolt(); }
-      coop.hit(t.id, dmg, { n: ctx.name });
+      strike(t, dmg);
+      if (a.type === 'bolt' && up.multi) { const near = [...coop.ents.values()].filter((e) => e !== t && Math.hypot(e.x - t.x, e.z - t.z) < 8).sort((p, q) => Math.hypot(p.x - t.x, p.z - t.z) - Math.hypot(q.x - t.x, q.z - t.z)).slice(0, up.multi); for (const e of near) { const d2 = Math.round(dmg * 0.6); strike(e, d2); fx.beam(to, new THREE.Vector3(e.x, 1, e.z), 0xc8ff3a, 0.14, 0.08); fx.text(d2, e.x, 2.2, e.z, '#c8ff3a', 0.38); } }
       fx.text(dmg + cs, t.x + rand(-0.4, 0.4), 2.2, t.z, a.type === 'big' ? '#ffb020' : crit ? '#ffe14a' : '#fff', a.type === 'big' ? 0.7 : crit ? 0.62 : 0.42);
       coop.emit('pfx', { k: 'bolt', a: [me.x, me.z], b: [t.x, t.z], c: a.color });
     } else if (a.type === 'nova') {
-      fx.ring(me.x, me.z, a.r, a.color, 0.35); sfx.nova();
-      for (const e of coop.ents.values()) if (Math.hypot(e.x - me.x, e.z - me.z) < a.r + 0.8) { coop.hit(e.id, dmg, { n: ctx.name }); fx.text(dmg + cs, e.x, 2.2, e.z, '#ffe14a', crit ? 0.62 : 0.45); }
-      coop.emit('pfx', { k: 'nova', a: [me.x, me.z], r: a.r, c: a.color });
-      if (me.cls?.taunt) { coop.emit('taunt', { x: me.x, z: me.z, r: a.r + 6 }); fx.text('TAUNT', me.x, 3, me.z, '#ffb020', 0.5); }
+      const R = a.r * up.area;
+      fx.ring(me.x, me.z, R, a.color, 0.35); sfx.nova();
+      for (const e of coop.ents.values()) if (Math.hypot(e.x - me.x, e.z - me.z) < R + 0.8) { strike(e, dmg); fx.text(dmg + cs, e.x, 2.2, e.z, '#ffe14a', crit ? 0.62 : 0.45); }
+      coop.emit('pfx', { k: 'nova', a: [me.x, me.z], r: R, c: a.color });
+      if (me.cls?.taunt) { coop.emit('taunt', { x: me.x, z: me.z, r: R + 6 }); fx.text('TAUNT', me.x, 3, me.z, '#ffb020', 0.5); }
     } else if (a.type === 'heal') {
       const amt = Math.round(a.amt * (me.cls?.heal ?? 1));
       me.hp = Math.min(100, me.hp + amt); sfx.heal(); fx.burst(me.x, 1, me.z, 0x55ff88, 12, 3);
       fx.text(a.shout ? a.shout.replace(/\d+/, amt) : `+${amt}`, me.x, 2.6, me.z, '#6fff9a', 0.45);
       coop.emit('pfx', { k: 'heal', a: [me.x, me.z], amt: me.cls?.heal ? amt * 2 : amt });
     }
-    me.cds[i] = a.cd; me.cast = 0.25;
+    else if (a.type === 'chain') {
+      let t = pickTarget(a.range); if (!t) { ui.toast('No target in range'); return; }
+      me.target = t.id; me.r = Math.atan2(t.x - me.x, t.z - me.z); sfx.bolt(); sfx.nova();
+      const seen = new Set(); let from = new THREE.Vector3(me.x, 1.4, me.z), d = dmg;
+      for (let h = 0; h < a.hops && t; h++) {
+        seen.add(t.id); const to = new THREE.Vector3(t.x, 1.1, t.z);
+        fx.beam(from, to, a.color, 0.28, 0.16); fx.burst(t.x, 1.1, t.z, a.color, 8, 5, 0.1); strike(t, d); fx.text(d + cs, t.x, 2.3 + h * 0.15, t.z, '#b9a0ff', 0.5);
+        coop.emit('pfx', { k: 'bolt', a: [from.x, from.z], b: [t.x, t.z], c: a.color });
+        from = to; d = Math.round(d * 0.82); const c = t; t = null; let bd = 10;
+        for (const e of coop.ents.values()) { const q = Math.hypot(e.x - c.x, e.z - c.z); if (!seen.has(e.id) && q < bd) { bd = q; t = e; } }
+      }
+      fx.text(a.shout, me.x, 3.1, me.z, '#fff', 0.45);
+    } else if (a.type === 'charge') {
+      const t = pickTarget(a.range); if (!t) { ui.toast('No target in range'); return; }
+      const dx = t.x - me.x, dz = t.z - me.z, d = Math.hypot(dx, dz) || 1, R = a.r * up.area;
+      fx.beam(new THREE.Vector3(me.x, 0.8, me.z), new THREE.Vector3(t.x, 0.8, t.z), a.color, 0.3, 0.5);
+      me.x += (dx / d) * Math.max(0, d - 1.8); me.z += (dz / d) * Math.max(0, d - 1.8); me.r = Math.atan2(dx, dz); collide(me, 0.45, boxes); me.iframe = 1.5; me.target = t.id;
+      fx.ring(me.x, me.z, R, a.color, 0.4); fx.burst(me.x, 0.6, me.z, a.color, 26, 9, 0.2); sfx.boom(); fx.text(a.shout, me.x, 3.1, me.z, '#fff', 0.5);
+      for (const e of coop.ents.values()) if (Math.hypot(e.x - me.x, e.z - me.z) < R + 0.8) { strike(e, dmg); fx.text(dmg + cs, e.x, 2.2, e.z, '#ffe14a', 0.5); }
+      coop.emit('pfx', { k: 'nova', a: [me.x, me.z], r: R, c: a.color }); coop.emit('taunt', { x: me.x, z: me.z, r: R + 6 });
+    } else if (a.type === 'zone') {
+      sfx.heal(); fx.text(a.shout, me.x, 3.1, me.z, '#fff', 0.5);
+      coop.emit('pfx', { k: 'zone', a: [+me.x.toFixed(1), +me.z.toFixed(1)], r: a.r * up.area, t: a.dur, c: a.color, amt: Math.round(a.amt * (me.cls?.heal ?? 1)), d: Math.round(dmg / 4) });
+    } else if (a.type === 'line') {
+      const t = pickTarget(a.range); if (t) me.r = Math.atan2(t.x - me.x, t.z - me.z);
+      const ux = Math.sin(me.r), uz = Math.cos(me.r), L = a.range;
+      fx.beam(new THREE.Vector3(me.x, 1.2, me.z), new THREE.Vector3(me.x + ux * L, 1.2, me.z + uz * L), a.color, 0.3, 0.14); sfx.boom(); fx.text(a.shout, me.x, 3.1, me.z, '#fff', 0.5);
+      coop.emit('pfx', { k: 'bolt', a: [me.x, me.z], b: [me.x + ux * L, me.z + uz * L], c: a.color });
+      for (const e of coop.ents.values()) { const ex = e.x - me.x, ez = e.z - me.z, al = ex * ux + ez * uz; if (al > 0 && al < L && Math.abs(ex * uz - ez * ux) < 1.6 * up.area) { strike(e, dmg); fx.burst(e.x, 1, e.z, a.color, 6, 5, 0.1); fx.text(dmg + cs, e.x, 2.2, e.z, '#c8ff3a', 0.5); } }
+    }
+    me.cds[i] = a.cd * up.cd; me.cast = 0.25;
   }
 
   function update(dt) {
@@ -312,18 +376,28 @@ function createArpg(ctx, cfg) {
       if (me.dash > 0) { me.dash -= dt; me.x += me.dvx * 30 * dt; me.z += me.dvz * 30 * dt; moving = true; }
       else if (Math.hypot(vx, vz) > 0.1) {
         if (me.casting) { me.casting = null; ui.toast('<span style="color:#f66">Interrupted</span>'); }
-        const spd = me.mt ? 16 : 7.5; me.x += vx * spd * dt; me.z += vz * spd * dt; moving = true;
+        const spd = (me.mt ? 16 : 7.5) * up.spd; me.x += vx * spd * dt; me.z += vz * spd * dt; moving = true;
         if (me.cast <= 0) me.r = angLerp(me.r, Math.atan2(vx, vz), Math.min(1, dt * 12));
       }
       collide(me, 0.45, boxes);
       me.x = clamp(me.x, cfg.bounds[0], cfg.bounds[1]); me.z = clamp(me.z, cfg.bounds[2], cfg.bounds[3]);
       me.lastHurt += dt; if (me.lastHurt > 5 && me.hp < 100) me.hp = Math.min(100, me.hp + 6 * dt);
       if (!frozen) { if (input.down('a1')) useAbility(0);
-      for (let i = 1; i < 4; i++) if (input.hit('a' + (i + 1))) useAbility(i); }
+      for (let i = 1; i < abil.length; i++) if (input.hit('a' + (i + 1))) useAbility(i);
+      if (upOffer) for (let i = 0; i < 3; i++) if (input.hit('up' + (i + 1))) takeUp(i); }
     }
     clockT += dt;
     me.cast -= dt; me.iframe -= dt; me.dodgeCd -= dt; manaWarn -= dt;
-    if (wow) me.mana = Math.min(100, me.mana + (cfg.manaRegen ?? 7) * dt);
+    if (wow) me.mana = Math.min(100, me.mana + ((cfg.manaRegen ?? 7) + up.regen) * dt);
+    for (let i = zones.length - 1; i >= 0; i--) {
+      const z = zones[i]; z.t -= dt; z.tick -= dt;
+      if (z.tick <= 0) {
+        z.tick = 0.5; fx.ring(z.x, z.z, z.r, z.c, 0.5); fx.burst(z.x + rand(-z.r, z.r) * 0.6, 0.3, z.z + rand(-z.r, z.r) * 0.6, z.c, 3, 3, 0.1);
+        if (me.dead <= 0 && Math.hypot(me.x - z.x, me.z - z.z) < z.r && me.hp < 100) { me.hp = Math.min(100, me.hp + z.heal / 2); fx.text(`+${Math.round(z.heal / 2)}`, me.x, 2.7, me.z, '#6fff9a', 0.35); }
+        if (z.mine) for (const e of coop.ents.values()) if (Math.hypot(e.x - z.x, e.z - z.z) < z.r + 0.6) { strike(e, z.dmg); fx.text(z.dmg, e.x, 2.2, e.z, '#ffb020', 0.35); }
+      }
+      if (z.t <= 0) zones.splice(i, 1);
+    }
     for (const g of gates) {
       if (!g.open && s.ph >= g.ph) { g.open = true; const bi = boxes.indexOf(g.box); if (bi >= 0) boxes.splice(bi, 1); if (lastPh >= 0) { sfx.boom(); ui.toast(`<b>${g.name}</b> grinds open`); } }
       if (g.open && g.mesh.position.y > -g.h) g.mesh.position.y -= dt * 3;
@@ -334,7 +408,7 @@ function createArpg(ctx, cfg) {
       if (me.dead <= 0 && me.mana < 100 && Math.hypot(n.x - me.x, n.z - me.z) < 1.8) { n.off = 25; n.m.visible = false; me.mana = Math.min(100, me.mana + 35); sfx.pickup(); fx.text(`+35 ${MN}`, me.x, 2.8, me.z, '#7fe8ff', 0.45); }
     }
     if (cfg.zoneAt) { const z = cfg.zoneAt(me.z); if (z !== zoneName) { zoneName = z; if (!seenZones.has(z)) { seenZones.add(z); ui.banner(`${z}<small>New zone discovered</small>`, 2200); sfx.quest(); gainXp(40); } } }
-    for (let i = 0; i < cfg.abilities.length; i++) { const a = cfg.abilities[i]; if (a.unlock && a.unlock <= s.ph && unlocked < a.unlock && lastPh >= 0 && lastPh < a.unlock) { ui.toast(`<b>New spell learned:</b> ${a.icon} ${a.name}`); sfx.win(); } }
+    for (let i = 0; i < abil.length; i++) { const a = abil[i]; if (a.unlock && a.unlock <= s.ph && unlocked < a.unlock && lastPh >= 0 && lastPh < a.unlock) { ui.toast(`<b>New spell learned:</b> ${a.icon} ${a.name}`); sfx.win(); } }
     unlocked = s.ph;
     if (me.casting) {
       me.casting.t -= dt; me.cast = 0.2;
@@ -342,7 +416,7 @@ function createArpg(ctx, cfg) {
       else if (me.casting.t <= 0) { const ci = me.casting.i; me.casting = null; useAbility(ci, true); }
     }
     const cb = $('cast'); cb.style.display = me.casting ? 'block' : 'none';
-    if (me.casting) { cb.firstChild.style.width = (1 - me.casting.t / me.casting.total) * 100 + '%'; cb.lastChild.textContent = cfg.abilities[me.casting.i].name; }
+    if (me.casting) { cb.firstChild.style.width = (1 - me.casting.t / me.casting.total) * 100 + '%'; cb.lastChild.textContent = abil[me.casting.i].name; }
     // ground loot
     for (let i = drops.length - 1; i >= 0; i--) {
       const dr = drops[i]; dr.t += dt; dr.g.rotation.y += dt * 1.5;
@@ -370,9 +444,9 @@ function createArpg(ctx, cfg) {
       chatT -= dt;
       if (chatT <= 0) { chatT = rand(7, 12); chat(cfg.chatter[(Math.random() * cfg.chatter.length) | 0]); }
     }
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < abil.length; i++) {
       me.cds[i] = Math.max(0, me.cds[i] - dt);
-      const pct = cfg.abilities[i].unlock > s.ph ? 100 : (me.cds[i] / cfg.abilities[i].cd) * 100;
+      const pct = abil[i].unlock > s.ph || abil[i].locked ? 100 : (me.cds[i] / (abil[i].cd * up.cd)) * 100;
       $('cd' + i).style.height = pct + '%';
       const tb = input.touchRoot.querySelector(`[data-id=a${i + 1}]`); if (tb && i > 0) tb.style.opacity = pct > 0 ? 0.35 : 1;
     }
@@ -412,7 +486,7 @@ function createArpg(ctx, cfg) {
 
     // frames
     $('hpb').style.width = me.hp + '%'; $('globe').style.height = me.hp + '%';
-    $('xpb').style.width = (me.xp / 150) * 100 + '%'; $('xpt').textContent = `Level ${me.lvl} · ${Math.round(me.bonus * 100)}% damage`;
+    $('xpb').style.width = (me.xp / 120) * 100 + '%'; $('xpt').textContent = `Level ${me.lvl} · ${Math.round(me.bonus * 100)}% damage`;
     $('cls').textContent = (me.cls ? 'Lvl 60 ' + me.cls.name : cfg.className).replace(/Lvl \d+/, 'Lvl ' + me.lvl);
     if (wow) {
       $('mpb').style.width = me.mana + '%';
@@ -430,7 +504,7 @@ function createArpg(ctx, cfg) {
     if (s.ph >= cfg.phases.length && !won && rollT <= 0) { won = true; ui.banner(cfg.winText, 4000); ctx.win(); }
   }
 
-  return { scene, camera, update, look: cfg.look, me, drops, coop, dispose() { coop.dispose(); music(null); } };
+  return { scene, camera, update, look: cfg.look, me, drops, gainXp, useAbility, coop, dispose() { coop.dispose(); music(null); } };
 }
 
 // =====================================================================
@@ -494,9 +568,9 @@ export function createWow(ctx) {
     zoneAt: (z) => (z > -60 ? 'Tapioca Fields' : z > -160 ? 'The Great Wall' : 'Gates of China'),
     respawn: (ph) => (ph < 3 ? [0, 12] : ph < 5 ? [0, -68] : [0, -168]),
     classes: [
-      { icon: '🛡️', name: 'Tofu Tank', color: 0x8a8f98, take: 0.55, dmg: 0.9, taunt: true, desc: 'Takes 45% less damage. Nova taunts enemies onto you.' },
-      { icon: '💚', name: 'Boba Priest', color: 0xf2e6c8, heal: 1.6, dmg: 0.85, desc: 'Heals are 60% stronger and fully heal nearby allies.' },
-      { icon: '🔮', name: 'Insulin Mage', color: 0x6a3fb8, dmg: 1.35, take: 1.15, desc: '+35% damage, a bit squishy.' },
+      { icon: '🛡️', name: 'Tofu Tank', color: 0x8a8f98, take: 0.55, dmg: 0.9, taunt: true, desc: 'Takes 45% less damage. Nova taunts. Class move: Cybertruck Charge.', sig: { icon: '🛻', name: 'Cybertruck Charge', type: 'charge', dmg: 55, cd: 8, range: 20, r: 5, color: 0xb9bec4, mana: 18, shout: 'BULLETPROOF!' } },
+      { icon: '💚', name: 'Boba Priest', color: 0xf2e6c8, heal: 1.6, dmg: 0.85, desc: 'Heals 60% stronger and heal allies. Class move: Hotpot Circle.', sig: { icon: '🍲', name: 'Hotpot Circle (heals allies, scalds enemies)', type: 'zone', dmg: 60, amt: 9, dur: 7, cd: 14, r: 6, color: 0xff6a2a, mana: 22, shout: 'HOTPOT TIME' } },
+      { icon: '🔮', name: 'Insulin Mage', color: 0x6a3fb8, dmg: 1.35, take: 1.15, desc: '+35% damage, a bit squishy. Class move: Solar Flare chain lightning.', sig: { icon: '☀️', name: 'Solar Flare', type: 'chain', dmg: 48, hops: 5, cd: 7, range: 20, color: 0xffe14a, mana: 20, shout: 'POWERED BY SOLAR' } },
     ],
     mount: { ph: 4, make: cybertruck },
     loot: ['[Tapioca Pearl]', '[LTT Screwdriver]', '[Dropped RTX 5090]', '[Brown Sugar Syrup]', '[Thermal Paste]', '[Slightly Used Water Bottle]', '[Wide Straw of Power]', '[Fortune Cookie]', '[Counterfeit AirPods]'],
@@ -809,6 +883,7 @@ export function createDiablo(ctx) {
       { icon: '☕', name: 'Flat White', type: 'heal', amt: 50, cd: 12, shout: '+50 caffeine' },
       { icon: '📧', name: 'Reply All', type: 'big', dmg: 125, cd: 12, range: 18, color: 0x4ab8ff, shout: 'PER MY LAST EMAIL' },
     ],
+    sig: { icon: '🎾', name: 'Tennis Serve (pierces everything in a line)', type: 'line', dmg: 70, cd: 6, range: 20, color: 0xc8ff3a, shout: 'ACE!' },
     phases: [
       { text: (a) => `Reception: get past the Unpaid Interns ${Math.min(9, a.kills)}/9`, at: [0, -14],
         enter: (a) => a.pack('intern', 10, 0, -14, 7), done: (a) => a.kills >= 9 },

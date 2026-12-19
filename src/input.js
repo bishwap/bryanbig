@@ -1,7 +1,7 @@
 export const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 
 const KEYMAP = {
-  fire: ['Mouse0'], act: ['KeyE'], a1: ['Digit1', 'Mouse0'], a2: ['Digit2', 'KeyQ'], a3: ['Digit3', 'KeyR'], a4: ['Digit4', 'KeyF'],
+  fire: ['Mouse0'], act: ['KeyE'], a1: ['Digit1', 'Mouse0'], a2: ['Digit2', 'KeyQ'], a3: ['Digit3', 'KeyR'], a4: ['Digit4', 'KeyF'], a5: ['Digit5', 'KeyC'], up1: ['Digit7'], up2: ['Digit8'], up3: ['Digit9'],
   jump: ['Space'], reload: ['KeyR'], buy: ['KeyB'], mount: ['KeyM'], nade: ['KeyG'], scope: ['Mouse2'], w1: ['Digit1'], w2: ['Digit2'], w3: ['Digit3'], w4: ['Digit4'], w5: ['Digit5'], dodge: ['Space'], potion: ['KeyX'], need: ['KeyN'], greed: ['KeyG'], drift: ['Space', 'ShiftLeft'], item: ['KeyE', 'Mouse0'], brake: ['KeyS', 'ArrowDown'],
 };
 

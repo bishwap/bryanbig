@@ -211,3 +211,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 .kart .fin.on{opacity:1}
 .kart .fin b{display:block;font:400 clamp(26px,7vw,64px) Anton,Impact,sans-serif;color:#ffe14a;letter-spacing:2px;text-shadow:0 3px 0 #000,0 0 24px #ff7a1a}
 .kart .fin span{display:block;font:600 clamp(14px,3vw,24px) system-ui;color:#fff;text-shadow:0 2px 4px #000;margin-top:4px}
+.rpg .upick{position:absolute;left:50%;bottom:calc(128px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(620px,94vw);display:none;pointer-events:auto;z-index:7;text-align:center}
+.rpg .upick h3{margin:0 0 4px;font:700 13px system-ui;letter-spacing:2px;color:#ffe14a;text-shadow:0 1px 3px #000}
+.rpg .upick button{display:inline-grid;grid-template-columns:30px 1fr;column-gap:6px;width:32%;margin:0 .5%;padding:7px 8px;text-align:left;vertical-align:top;background:#1a1206ee;border:1px solid #ffe14a;border-radius:8px;color:#fff;cursor:pointer;animation:pop .35s cubic-bezier(.2,1.6,.4,1)}
+.rpg .upick button span{grid-row:1/3;font-size:24px;align-self:center}.rpg .upick button b{color:#ffd54a;font-size:12px}.rpg .upick button small{font-size:11px;opacity:.85}
+.rpg .ups{position:absolute;left:calc(10px + env(safe-area-inset-left));top:calc(118px + env(safe-area-inset-top));font-size:15px;letter-spacing:1px;max-width:180px;text-shadow:0 1px 2px #000}
+@media (max-width:600px){.rpg .upick button{grid-template-columns:1fr;text-align:center}.rpg .upick button span{grid-row:auto}.rpg .upick button small{font-size:10px}}
+.touchdev .rpg .upick{bottom:auto;top:calc(64px + env(safe-area-inset-top))}
