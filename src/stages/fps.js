@@ -176,7 +176,7 @@ export function createFps(ctx) {
     $('buy').innerHTML = `<h3>BUY MENU <small>$${me.money}</small></h3>` + SHOP.map((it, i) => `<button data-i="${i}" class="${me.money < it.cost ? 'no' : ''}"><u>${i + 1}</u>${it.label}${it.id in me.owned ? ' ✓' : ''}<b>${it.cost ? '$' + it.cost : 'free'}</b></button>`).join('') + `<p>${isTouch ? 'Tap $ to close' : 'Press 1-5 to buy · B to close'}</p>`;
     $('buy').querySelectorAll('button').forEach((b) => { b.onclick = () => buy(+b.dataset.i); });
   }
-  function toggleBuy(on) { buyOpen = on; $('buy').style.display = on ? 'block' : 'none'; if (on) drawBuy(); }
+  function toggleBuy(on) { buyOpen = on; if (!isTouch) { if (on) document.exitPointerLock?.(); else input.lock(true); } $('buy').style.display = on ? 'block' : 'none'; if (on) drawBuy(); }
 
   const coop = new Coop(ctx, 'fps', scene, {
     makeEnemy(e) {

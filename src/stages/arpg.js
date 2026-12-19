@@ -46,6 +46,7 @@ function createArpg(ctx, cfg) {
   const me = { x: cfg.spawn[0] + rand(-2, 2), z: cfg.spawn[1] + rand(-2, 2), r: Math.PI, hp: 100, dead: 0, cds: [0, 0, 0, 0], cast: 0, lastHurt: 9, target: null, xp: 0, lvl: wow ? 60 : 1, mana: 100, bonus: 1, gold: 0, iframe: 0, dodgeCd: 0, dash: 0, dvx: 0, dvz: 0, casting: null };
   let camYaw = iso ? Math.PI / 4 : 0, camPitch = iso ? 0.82 : 0.32;
   const body = cfg.makeHero(); scene.add(body);
+  let clockT = 0;
   let won = false, lastPh = -1, dialogT = 0, rollT = 0, rollItem = null, myRoll = null, manaWarn = 0, chatT = 4;
   const rolls = [], drops = [], qText = [];
   const AFFIX = ['Molten', 'Vampiric', 'Overcooked', 'Michelin-Starred'];
@@ -263,7 +264,7 @@ function createArpg(ctx, cfg) {
       const l = input.takeLook(), sens = isTouch ? 0.003 : 0.0025;
       camYaw -= l.x * sens; camPitch = clamp(camPitch + l.y * sens, 0.05, 1.2);
     }
-    $('help').style.display = iso || !input.locked ? '' : 'none';
+    $('help').style.display = (iso ? clockT < 12 && innerWidth > 900 : !input.locked) ? '' : 'none';
     let moving = false;
     if (me.dead > 0) {
       me.dead -= dt;
@@ -289,6 +290,7 @@ function createArpg(ctx, cfg) {
       if (input.down('a1')) useAbility(0);
       for (let i = 1; i < 4; i++) if (input.hit('a' + (i + 1))) useAbility(i);
     }
+    clockT += dt;
     me.cast -= dt; me.iframe -= dt; me.dodgeCd -= dt; manaWarn -= dt;
     if (wow) me.mana = Math.min(100, me.mana + 7 * dt);
     if (me.casting) {
@@ -371,6 +373,7 @@ function createArpg(ctx, cfg) {
     if (wow) {
       $('mpb').style.width = me.mana + '%';
       if (phase) qText[s.ph] = phase.text(api);
+      for (let i = 0; i < s.ph; i++) qText[i] = (qText[i] || '').replace(/(\d+)\/(\d+)/, '$2/$2');
       $('qlog').innerHTML = '<b>Quest Log</b>' + cfg.phases.slice(0, s.ph + 1).map((p, i) => `<div class="${i < s.ph ? 'dn' : ''}">${i < s.ph ? '✓' : '•'} ${qText[i] || p.text(api)}</div>`).join('');
     }
     if (d4) $('gold').innerHTML = `<b>${me.gold}</b> gold${me.dodgeCd > 0 ? ` · evade ${Math.ceil(me.dodgeCd)}s` : ' · evade ready'}`;
