@@ -1,0 +1,99 @@
+// All sound is synthesised — no audio files.
+let ac, master, musicGain, musicTimer = null;
+
+export function initAudio() {
+  if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  ac = new AC();
+  master = ac.createGain(); master.gain.value = 0.5; master.connect(ac.destination);
+  musicGain = ac.createGain(); musicGain.gain.value = 0.16; musicGain.connect(master);
+}
+
+function tone(freq, dur, { type = 'square', vol = 0.2, slide = 0, at = 0, dest } = {}) {
+  if (!ac) return;
+  const t = ac.currentTime + at;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq + slide), t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g); g.connect(dest || master); o.start(t); o.stop(t + dur + 0.02);
+}
+
+let noiseBuf;
+function noise(dur, { vol = 0.3, freq = 1200, q = 0.7, at = 0, type = 'lowpass', dest } = {}) {
+  if (!ac) return;
+  if (!noiseBuf) {
+    noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  const t = ac.currentTime + at;
+  const s = ac.createBufferSource(); s.buffer = noiseBuf;
+  const f = ac.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+  const g = ac.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  s.connect(f); f.connect(g); g.connect(dest || master); s.start(t); s.stop(t + dur + 0.02);
+}
+
+export const sfx = {
+  shot() { noise(0.12, { vol: 0.35, freq: 2400 }); tone(180, 0.08, { type: 'sawtooth', vol: 0.18, slide: -120 }); },
+  eshot() { noise(0.1, { vol: 0.12, freq: 1500 }); },
+  hit() { tone(900, 0.04, { vol: 0.12 }); },
+  kill() { tone(660, 0.07, { vol: 0.15 }); tone(990, 0.1, { vol: 0.15, at: 0.07 }); },
+  hurt() { tone(140, 0.18, { type: 'sawtooth', vol: 0.25, slide: -60 }); },
+  reload() { tone(300, 0.04, { vol: 0.1 }); tone(420, 0.05, { vol: 0.1, at: 0.25 }); },
+  ui() { tone(520, 0.05, { vol: 0.12 }); },
+  pickup() { tone(700, 0.06, { vol: 0.15 }); tone(1050, 0.1, { vol: 0.15, at: 0.06 }); },
+  bolt() { tone(700, 0.15, { type: 'triangle', vol: 0.15, slide: -400 }); },
+  nova() { noise(0.4, { vol: 0.3, freq: 700 }); tone(120, 0.4, { type: 'sine', vol: 0.3, slide: -70 }); },
+  heal() { [523, 659, 784].forEach((f, i) => tone(f, 0.18, { type: 'sine', vol: 0.15, at: i * 0.08 })); },
+  boom() { noise(0.9, { vol: 0.6, freq: 500 }); tone(80, 0.8, { type: 'sine', vol: 0.5, slide: -50 }); },
+  beep() { tone(1400, 0.06, { vol: 0.12 }); },
+  count() { tone(440, 0.2, { vol: 0.2 }); },
+  go() { tone(880, 0.5, { vol: 0.22 }); },
+  boost() { tone(200, 0.5, { type: 'sawtooth', vol: 0.18, slide: 700 }); },
+  crash() { noise(0.3, { vol: 0.35, freq: 900 }); },
+  drift() { noise(0.08, { vol: 0.05, freq: 3000, type: 'bandpass', q: 3 }); },
+  win() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, 0.22, { vol: 0.18, at: i * 0.13 })); },
+  quest() { [392, 523, 659].forEach((f, i) => tone(f, 0.3, { type: 'triangle', vol: 0.2, at: i * 0.12 })); },
+};
+
+// Step-sequenced music. Each track: bpm, bass + lead patterns in semitones from root, drums.
+const TRACKS = {
+  menu: { bpm: 100, root: 110, bass: [0, , 0, , 3, , 5, , 0, , 0, , 7, , 5, 3], lead: [12, , 15, , 19, , 15, , 12, , 17, , 15, , 10, ,], leadType: 'triangle', kick: [0, 8], hat: [] },
+  fps: { bpm: 126, root: 73.4, bass: [0, 0, , 0, , 0, 3, , 0, 0, , 0, , 1, , 1], lead: [], leadType: 'square', kick: [0, 6, 10], hat: [2, 4, 8, 12, 14] },
+  wow: { bpm: 84, root: 146.8, bass: [0, , , , 7, , , , 5, , , , 3, , , ,], lead: [12, 14, 15, 19, 17, 15, 14, 12, 10, 12, 14, 15, 14, , 12, ,], leadType: 'triangle', kick: [], hat: [] },
+  diablo: { bpm: 70, root: 55, bass: [0, , , 0, , , 1, , 0, , , 0, , , 6, ,], lead: [12, , , , 13, , , , 18, , , , 13, , , ,], leadType: 'sine', kick: [0, 8], hat: [] },
+  kart: { bpm: 158, root: 110, bass: [0, 12, 0, 12, 0, 12, 0, 12, -4, 8, -4, 8, -2, 10, -2, 10], lead: [12, 15, 19, 24, 19, 15, 12, 15, 8, 12, 15, 20, 10, 14, 17, 22], leadType: 'sawtooth', kick: [0, 4, 8, 12], hat: [2, 6, 10, 14] },
+};
+
+export function music(name) {
+  clearInterval(musicTimer); musicTimer = null;
+  if (!ac || !name) return;
+  const tr = TRACKS[name];
+  const step = 60 / tr.bpm / 4;
+  let i = 0, next = ac.currentTime + 0.1;
+  musicTimer = setInterval(() => {
+    while (next < ac.currentTime + 0.25) {
+      const s = i % 16, at = next - ac.currentTime;
+      const b = tr.bass[s], l = tr.lead[s];
+      if (b !== undefined) tone(tr.root * 2 ** (b / 12), step * 1.6, { type: 'sawtooth', vol: 0.5, at, dest: musicGain });
+      if (l !== undefined) tone(tr.root * 2 * 2 ** (l / 12), step * 1.2, { type: tr.leadType, vol: 0.3, at, dest: musicGain });
+      if (tr.kick.includes(s)) tone(120, 0.12, { type: 'sine', vol: 0.9, slide: -80, at, dest: musicGain });
+      if (tr.hat.includes(s)) noise(0.03, { vol: 0.3, freq: 6000, type: 'highpass', at, dest: musicGain });
+      next += step; i++;
+    }
+  }, 60);
+}
+
+// Continuous engine drone for the kart stage.
+export function engine() {
+  if (!ac) return { set() {}, stop() {} };
+  const o = ac.createOscillator(), g = ac.createGain(), f = ac.createBiquadFilter();
+  o.type = 'sawtooth'; f.type = 'lowpass'; f.frequency.value = 500; g.gain.value = 0.05;
+  o.connect(f); f.connect(g); g.connect(master); o.start();
+  return {
+    set(v) { o.frequency.setTargetAtTime(50 + v * 4, ac.currentTime, 0.05); },
+    stop() { try { o.stop(); } catch { /* already stopped */ } },
+  };
+}

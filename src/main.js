@@ -1,0 +1,184 @@
+import * as THREE from 'three';
+import { Net } from './net.js';
+import { Input, isTouch } from './input.js';
+import { initAudio, music, sfx } from './audio.js';
+import { INVITE } from './invite.js';
+import { createFps } from './stages/fps.js';
+import { createWow, createDiablo } from './stages/arpg.js';
+import { createKart } from './stages/kart.js';
+
+const STAGES = [
+  { id: 'fps', n: 'Stage 1', em: '🔫', title: 'COUNTER-STAG', key: 'dates', reward: 'the dates', make: createFps,
+    desc: 'Short sellers have planted a Zinger bomb at the KFC. Clear them out and defuse it.' },
+  { id: 'wow', n: 'Stage 2', em: '🧋', title: 'WORLD OF BOBACRAFT', key: 'bring', reward: 'what to bring', make: createWow,
+    desc: 'Quest for Linus in the Tapioca Fields, then raid the Boba Kraken.' },
+  { id: 'd4', n: 'Stage 3', em: '🔥', title: "DIABLO: HELL'S KITCHEN", key: 'location', reward: 'the location', make: createDiablo,
+    desc: 'Descend into the MasterChef pantry and survive the Pressure Test.' },
+  { id: 'kart', n: 'Stage 4', em: '🏎️', title: 'GAMBLE RUMBLE KART', key: 'itinerary', reward: 'the itinerary', make: createKart,
+    desc: 'Take your Tesla down Mt Akina. Finish top 3 against the tofu shop AE86.' },
+];
+
+const $ = (s) => document.querySelector(s);
+const canvas = $('#c'), screen = $('#screen'), hud = $('#hud');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isTouch, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, isTouch ? 1.75 : 2));
+const net = new Net();
+const input = new Input(canvas);
+if (isTouch) document.body.classList.add('touchdev');
+
+const store = {
+  get name() { return localStorage.getItem('bq_name') || ''; },
+  set name(v) { localStorage.setItem('bq_name', v); },
+  get done() { try { return JSON.parse(localStorage.getItem('bq_done')) || {}; } catch { return {}; } },
+  mark(id) { const d = this.done; d[id] = 1; localStorage.setItem('bq_done', JSON.stringify(d)); },
+};
+
+let stage = null, stageDef = null, hubTimer = null;
+
+const ui = {
+  hud,
+  toast(html) {
+    const t = document.createElement('div'); t.className = 'toast'; t.innerHTML = html;
+    $('#toasts').appendChild(t); setTimeout(() => t.remove(), 4000);
+    while ($('#toasts').children.length > 5) $('#toasts').firstChild.remove();
+  },
+  banner(html, ms = 2200) {
+    const b = $('#banner'); b.innerHTML = html; b.classList.add('on');
+    clearTimeout(ui._bt); ui._bt = setTimeout(() => b.classList.remove('on'), ms);
+  },
+};
+
+function resize() {
+  renderer.setSize(innerWidth, innerHeight, false);
+  document.body.classList.toggle('portrait', innerHeight > innerWidth);
+  if (stage?.camera) { stage.camera.aspect = innerWidth / innerHeight; stage.camera.updateProjectionMatrix(); }
+}
+addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 200));
+
+function show(html) { screen.innerHTML = html; screen.classList.add('on'); screen.scrollTop = 0; }
+function hide() { screen.classList.remove('on'); screen.innerHTML = ''; }
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// ---------- Title ----------
+function title() {
+  const room = new URLSearchParams(location.search).get('room') || 'BUCKS';
+  show(`<div class="menu">
+    <p class="tag">You have been summoned</p>
+    <h1>${esc(INVITE.buck).toUpperCase()}'S<br>BUCKS QUEST</h1>
+    <p class="lead">The invitation is locked inside four games. Beat each stage with the boys to reveal the dates, the packing list, the location and the itinerary.</p>
+    <label class="field">Your name<input id="nm" maxlength="14" placeholder="e.g. Dean" value="${esc(store.name)}" autocomplete="off"></label>
+    <label class="field">Squad code<input id="rm" maxlength="10" value="${esc(room)}" autocomplete="off"></label>
+    <button class="btn" id="play">ENTER</button>
+  </div>`);
+  $('#play').onclick = () => {
+    const name = $('#nm').value.trim().slice(0, 14);
+    if (!name) { $('#nm').focus(); return; }
+    store.name = name;
+    initAudio(); music('menu'); sfx.ui();
+    net.state = { n: name, st: 'hub' };
+    net.join($('#rm').value);
+    hub();
+  };
+}
+
+// ---------- Hub ----------
+function hub() {
+  music('menu');
+  net.state = { n: store.name, st: 'hub' };
+  const render = () => {
+    const done = store.done;
+    const all = STAGES.every((s) => done[s.id]);
+    const cards = STAGES.map((s, i) => {
+      const locked = i > 0 && !done[STAGES[i - 1].id];
+      const here = [...net.peers.values()].filter((p) => p.st === s.id).map((p) => esc(p.n));
+      return `<button class="card ${locked ? 'locked' : ''} ${done[s.id] ? 'done' : ''}" data-i="${i}" ${locked ? 'disabled' : ''}>
+        <span class="n">${s.n} · unlocks ${s.reward}</span><span class="em">${s.em}</span><h3>${s.title}</h3><p>${s.desc}</p>
+        ${here.length ? `<span class="here">Playing now: ${here.join(', ')}</span>` : ''}
+        <span class="go">${locked ? '🔒 Beat the previous stage' : done[s.id] ? '✓ Cleared — play again' : 'PLAY ▶'}</span></button>`;
+    }).join('');
+    const peers = [...net.peers.values()];
+    const roster = `<span>Squad <b>${esc(net.room)}</b> ${net.connected ? '' : '(connecting…)'}:</span><span class="chip"><b>${esc(store.name)}</b> (you)</span>` +
+      peers.map((p) => `<span class="chip"><b>${esc(p.n)}</b> · ${p.st === 'hub' ? 'in lobby' : (STAGES.find((s) => s.id === p.st)?.title || 'playing')}</span>`).join('');
+    const y = screen.scrollTop;
+    show(`<div class="hub"><h2>${esc(INVITE.buck).toUpperCase()}'S BUCKS QUEST</h2>
+      <p class="sub">Everyone on the same squad code plays together. Jump into a stage — mates can join mid-game.</p>
+      <div class="cards">${cards}</div><div class="roster">${roster}</div>
+      <div class="hubbar"><button class="btn small ghost" id="share">Copy invite link</button>
+      ${Object.keys(done).length ? `<button class="btn small ghost" id="inv">${all ? '📜 Open the full invitation' : 'View unlocked intel'}</button>` : ''}</div></div>`);
+    screen.scrollTop = y;
+    screen.querySelectorAll('.card').forEach((c) => { c.onclick = () => startStage(STAGES[+c.dataset.i]); });
+    $('#share').onclick = () => {
+      const url = `${location.origin}${location.pathname}?room=${net.room}`;
+      navigator.clipboard?.writeText(url).then(() => ui.toast('Link copied'), () => prompt('Copy this link', url));
+    };
+    if ($('#inv')) $('#inv').onclick = () => { clearInterval(hubTimer); invitation(); };
+  };
+  render();
+  clearInterval(hubTimer); hubTimer = setInterval(render, 2500);
+}
+
+// ---------- Stage lifecycle ----------
+function startStage(def) {
+  clearInterval(hubTimer); hide(); sfx.ui(); initAudio();
+  hud.innerHTML = ''; stageDef = def;
+  document.body.classList.add('playing');
+  const ctx = {
+    renderer, net, input, ui, name: store.name,
+    win: () => win(def),
+    quit: () => { endStage(); hub(); },
+  };
+  stage = def.make(ctx);
+  const q = document.createElement('button'); q.className = 'quit'; q.textContent = '✕ Lobby'; q.onclick = ctx.quit;
+  hud.appendChild(q);
+  resize();
+}
+function endStage() {
+  stage?.dispose(); stage = null; stageDef = null;
+  hud.innerHTML = ''; hud.className = ''; input.setButtons([]); input.lock(false);
+  document.body.classList.remove('playing');
+  $('#banner').classList.remove('on');
+  renderer.clear();
+}
+function win(def) {
+  if (!stage) return;
+  store.mark(def.id);
+  net.state = { ...net.state, st: 'hub' };
+  input.lock(false);
+  sfx.win(); music(null);
+  const inv = INVITE[def.key];
+  const last = STAGES.every((s) => store.done[s.id]);
+  setTimeout(() => {
+    endStage();
+    show(`<div class="reveal"><div class="scroll"><div class="k">${def.title} cleared · intel unlocked</div>
+      <h2>${esc(inv.title)}</h2>${inv.lines.map((l) => `<div class="line">${esc(l)}</div>`).join('')}
+      <button class="btn" id="cont">${last ? 'OPEN THE FULL INVITATION' : 'NEXT STAGE ▶'}</button></div></div>`);
+    $('#cont').onclick = () => (last ? invitation() : hub());
+  }, 1800);
+}
+
+function invitation() {
+  const done = store.done;
+  const parts = STAGES.map((s) => {
+    const inv = INVITE[s.key];
+    return `<h3>${esc(inv.title)}</h3>` + (done[s.id] ? inv.lines.map((l) => `<div class="line">${esc(l)}</div>`).join('') : `<div class="line">🔒 Beat ${s.title} to unlock</div>`);
+  }).join('');
+  show(`<div class="reveal"><div class="scroll final"><div class="k">Official summons</div><h2>${esc(INVITE.buck).toUpperCase()}'S BUCKS</h2>${parts}
+    <div style="text-align:center"><button class="btn" id="back">BACK TO LOBBY</button></div></div></div>`);
+  $('#back').onclick = hub;
+}
+
+// ---------- Main loop ----------
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (stage) {
+    stage.update(dt);
+    if (stage) renderer.render(stage.scene, stage.camera);
+  }
+  input.endFrame();
+}
+resize(); title(); requestAnimationFrame(frame);
+
+// Debug hooks for automated testing.
+window.__bq = { net, store, input, start: (i) => startStage(STAGES[i]), get stage() { return stage; } };
