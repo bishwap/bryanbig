@@ -276,6 +276,10 @@ export function createFps(ctx) {
   });
   coop.on('pshot', (m) => { if (m.f !== net.id) { fx.beam(new THREE.Vector3(...m.a), new THREE.Vector3(...m.b), 0xfff0a0, 0.06, 0.03); sfx.eshot(); } });
   coop.on('nade', (m) => { sfx.boom(); fx.burst(m.x, 0.6, m.z, 0xff8a20, 30, 10, 0.25); fx.ring(m.x, m.z, 6, 0xff8a20, 0.3); if (m.f !== net.id) ui.toast(`<b>${m.n}</b>: Fire in the hole!`); });
+  const readySet = new Set(); let lastT = 0;
+  const readyUp = () => { const q = sh(); if (coop.ready && q.ph < ROUNDS && q.sp !== q.ph && !readySet.has(net.id)) { coop.emit('rdy', { n: ctx.name }); sfx.go?.(); } };
+  coop.on('rdy', (m) => { readySet.add(m.f); if (m.f !== net.id) ui.toast(`<b>${m.n}</b> is ready`); });
+  const onKey = (e) => { if (e.code === 'Enter') readyUp(); }; addEventListener('keydown', onKey); $('obj').addEventListener('pointerdown', (e) => { if (e.target.id === 'rdy') readyUp(); });
   coop.on('lost', () => { sfx.boom(); fx.burst(BOMB.x, 1.5, BOMB.z, 0x7fe8ff, 50, 12, 0.3); ui.banner('🥤 SLURPEE MACHINE DRAINED<small>Brain freeze. The round restarts.</small>', 3000); });
   function los(ax, az, bx, bz) {
     const dx = bx - ax, dz = bz - az, d = Math.hypot(dx, dz);
@@ -335,7 +339,8 @@ export function createFps(ctx) {
         // buy phase before each round
         if (s.bt === undefined || s.bt < 0) s.bt = s.ph === 0 ? 6 : BUY_TIME;
         s.bt -= dt;
-        if (s.bt <= 0) { s.sp = s.ph; s.bt = -1; s.mh = 100; spawnWave(s.ph); }
+        if (s.bt > 1 && coop.players().every((p) => readySet.has(p.id))) s.bt = 1;
+        if (s.bt <= 0) { readySet.clear(); s.sp = s.ph; s.bt = -1; s.mh = 100; spawnWave(s.ph); }
       } else if (coop.count() === 0) { s.ph++; s.mh = 100; }
       else if (s.mh <= 0) { for (const e of [...coop.ents.values()]) { if (e.obj) { scene.remove(e.obj); e.obj.userData.dispose?.(); } coop.ents.delete(e.id); } s.sp = -1; s.bt = BUY_TIME; s.mh = 100; coop.emit('lost'); }
     }
@@ -509,10 +514,12 @@ export function createFps(ctx) {
     }
     if (buying !== wasBuying) { wasBuying = buying; if (!buying && s.ph < ROUNDS) { ui.banner(`ROUND ${s.ph + 1} / ${ROUNDS}<small>${['Welcome home, master~', 'They brought friends', 'Tryhards incoming', 'Sweaty lobby', 'HEAD MAID has entered the chat'][s.ph]}</small>`, 2000); sfx.go(); } }
     const mh = Math.ceil(s.mh ?? 100), left = coop.count();
+    if (!buying && readySet.size) readySet.clear();
+    if (!buying && left > 0 && left <= 2 && (lastT += dt) > 1.2) { lastT = 0; for (const e of coop.ents.values()) { fx.beam(new THREE.Vector3(e.x, 0, e.z), new THREE.Vector3(e.x, 40, e.z), 0xff4a8a, 1.1, 0.12); } }
     slbl.material.opacity = mh < 35 ? 0.6 + 0.4 * Math.sin(performance.now() / 90) : 1;
     $('obj').innerHTML = !coop.ready ? 'Syncing with squad…'
       : s.ph >= ROUNDS ? 'Counter-Stags win'
-        : buying ? `BUY TIME — Round ${s.ph + 1}/${ROUNDS} in 0:${String(Math.max(0, Math.ceil(s.bt || 0))).padStart(2, '0')}<small>${isTouch ? 'Tap $' : 'Press B'} to buy weapons and armor</small>`
+        : buying ? `BUY TIME — Round ${s.ph + 1}/${ROUNDS} in 0:${String(Math.max(0, Math.ceil(s.bt || 0))).padStart(2, '0')}<small>${isTouch ? 'Tap $' : 'Press B'} to buy weapons and armor · ${readySet.has(net.id) ? 'READY ✔ waiting for squad' : isTouch ? '<b id="rdy" style="pointer-events:auto;color:#7dff9a;padding:6px 10px;border:1px solid #7dff9a;border-radius:6px;display:inline-block;margin-top:4px">TAP WHEN READY ▶</b>' : '<b style="color:#7dff9a">ENTER</b> when ready'}</small>`
           : `Round ${s.ph + 1}/${ROUNDS} — Maids left: ${left}<small>🥤 Slurpee machine <b style="color:${mh > 60 ? '#7fe8ff' : mh > 30 ? '#ffd54a' : '#f66'}">${mh}%</b> · ${1 + coop.avatars.size} defender${coop.avatars.size ? 's' : ''}</small>`;
     $('hp').textContent = Math.ceil(me.hp);
     $('ammo').textContent = me.reload > 0 ? '--' : me.ammo;
@@ -522,5 +529,5 @@ export function createFps(ctx) {
     }
   }
 
-  return { scene, camera, update, look: { bloom: [0.18, 0.4, 1.05], exposure: 0.7, vignette: 0.8, shadowRange: 42, shadowAhead: 18, batch: [serpent.obj, slurp, site] }, me, coop, vm, dispose() { coop.dispose(); music(null); } };
+  return { scene, camera, update, look: { bloom: [0.18, 0.4, 1.05], exposure: 0.7, vignette: 0.8, shadowRange: 42, shadowAhead: 18, batch: [serpent.obj, slurp, site] }, me, coop, vm, dispose() { removeEventListener('keydown', onKey); coop.dispose(); music(null); } };
 }

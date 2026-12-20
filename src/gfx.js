@@ -99,6 +99,8 @@ export class Gfx {
         }
         o.material = m = n;
       }
+      // three re-validates the shader twice per draw for two-pass transparent double-sided materials
+      for (const x of Array.isArray(m) ? m : [m]) if (x.transparent && x.side === THREE.DoubleSide) x.forceSinglePass = true;
       if (o.userData.noShadow || m.isMeshBasicMaterial || m.isShaderMaterial) return;
       o.receiveShadow = true;
       o.castShadow = !NO_CAST.has(o.geometry.type) && !(m.transparent && m.opacity < 0.5);

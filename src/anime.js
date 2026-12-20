@@ -10,6 +10,8 @@ const BONES = { hips: 'J_Bip_C_Hips', spine: 'J_Bip_C_Spine', chest: 'J_Bip_C_Ch
   legL: 'J_Bip_L_UpperLeg', legR: 'J_Bip_R_UpperLeg', shinL: 'J_Bip_L_LowerLeg', shinR: 'J_Bip_R_LowerLeg' };
 const KEEP = ['position', 'normal', 'uv', 'skinIndex', 'skinWeight'];
 const cache = {};
+// decimated ~10k-triangle models by default (visually identical at game distances); ?q=hi loads the full ones
+const LO = new URLSearchParams(location.search).get('q') !== 'hi';
 
 function prepare(root) {
   const groups = new Map();
@@ -17,17 +19,52 @@ function prepare(root) {
   for (const list of groups.values()) {
     const m0 = list[0];
     const geos = list.map((m) => { const g = m.geometry; g.morphAttributes = {}; for (const n of Object.keys(g.attributes)) if (!KEEP.includes(n)) g.deleteAttribute(n); return g; });
+    for (const n of KEEP) if (geos.some((g) => !g.attributes[n])) geos.forEach((g) => g.deleteAttribute(n));
+    // decimated models can mix attribute storage between primitives; give them one plain layout so they merge
+    if (geos.length > 1) for (const n of KEEP) {
+      const as = geos.map((g) => g.attributes[n]); if (!as[0] || as.every((x) => x.array.constructor === as[0].array.constructor && x.normalized === as[0].normalized && x.gpuType === as[0].gpuType && !x.isInterleavedBufferAttribute)) continue;
+      for (const g of geos) { const x = g.attributes[n], T = n === 'skinIndex' ? Uint16Array : Float32Array, arr = new T(x.count * x.itemSize); for (let i = 0; i < x.count; i++) for (let k = 0; k < x.itemSize; k++) arr[i * x.itemSize + k] = x.getComponent(i, k); g.setAttribute(n, new THREE.BufferAttribute(arr, x.itemSize)); }
+    }
     const mesh = new THREE.SkinnedMesh(geos.length > 1 ? mergeGeometries(geos) : geos[0], m0.material);
     mesh.name = m0.material.name; mesh.frustumCulled = false; mesh.bind(m0.skeleton, m0.bindMatrix);
     m0.parent.add(mesh); for (const m of list) m.parent.remove(m);
   }
+  // Only the BONES rig is ever posed, so every other bone (hair, skirt, fingers...) is rigid under its nearest rig
+  // ancestor: fold its weights into that ancestor and drop it. ~150 bones per character become ~20.
+  const rigNames = new Set(Object.values(BONES)), skels = new Map(), used = new Set(), drop = new Set();
+  root.updateMatrixWorld(true);
+  root.traverse((o) => { if (o.isSkinnedMesh) (skels.get(o.skeleton) || skels.set(o.skeleton, []).get(o.skeleton)).push(o); });
+  for (const [sk, meshes] of skels) {
+    const keep = new Set();
+    for (const b of sk.bones) if (rigNames.has(b.name)) for (let p = b; p && p.isBone; p = p.parent) keep.add(p);
+    if (!keep.size) continue;
+    // a bone whose rest pose differs from its bind pose is not a pure passenger: keep it
+    const skinM = (b) => new THREE.Matrix4().multiplyMatrices(b.matrixWorld, sk.boneInverses[sk.bones.indexOf(b)]), I4 = new THREE.Matrix4();
+    for (const b of sk.bones) {
+      if (keep.has(b)) continue;
+      let p = b.parent; while (p && !keep.has(p)) p = p.parent; if (!p) continue;
+      const d = skinM(p).invert().multiply(skinM(b)).elements;
+      if (d.some((v, i) => Math.abs(v - I4.elements[i]) > 2e-3)) for (let q = b; q && q.isBone && !keep.has(q); q = q.parent) keep.add(q);
+    }
+    const kept = sk.bones.filter((b) => keep.has(b)), map = sk.bones.map((b) => { let p = b; while (p && !keep.has(p)) p = p.parent; return Math.max(0, kept.indexOf(p)); });
+    const nsk = new THREE.Skeleton(kept, kept.map((b) => sk.boneInverses[sk.bones.indexOf(b)]));
+    const done = new Set();
+    for (const m of meshes) {
+      const g = m.geometry, a = g.attributes.skinIndex;
+      if (!done.has(g)) { done.add(g); const arr = new Uint16Array(a.count * 4); for (let i = 0; i < a.count; i++) for (let k = 0; k < 4; k++) arr[i * 4 + k] = map[a.getComponent(i, k)]; g.setAttribute('skinIndex', new THREE.BufferAttribute(arr, 4)); }
+      m.bind(nsk, m.bindMatrix);
+    }
+    for (const b of sk.bones) (keep.has(b) ? used : drop).add(b);
+  }
+  // skins can share joints, so only detach once every skeleton has been remapped
+  for (const b of drop) if (!used.has(b) && !b.children.some((c) => !c.isBone)) b.parent?.remove(b);
   root.traverse((o) => { if (o.isSkinnedMesh) { o.material.color?.multiplyScalar(0.82); if (o.material.transparent) o.material.depthWrite = !/Eye|Brow|Mouth|Highlight/.test(o.material.name) || o.material.depthWrite; } });
   const box = new THREE.Box3().setFromObject(root);
   root.userData.h = box.max.y - box.min.y;
   return root;
 }
 export function loadAnime(name) {
-  return cache[name] ||= new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/${name}.glb`).then((g) => prepare(g.scene)).catch((e) => { console.warn('anime model failed', e); return null; });
+  return cache[name] ||= new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/${name}${LO ? '_lo' : ''}.glb`).then((g) => prepare(g.scene)).catch((e) => { console.warn('anime model failed', e); return null; });
 }
 
 // Returns a group at once; the rigged model replaces `fallback` when it has loaded.

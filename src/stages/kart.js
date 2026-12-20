@@ -357,23 +357,17 @@ export function createKart(ctx) {
   // ----- finale: giant Bryan -----
   let finale = null, alive = true, bryan = null;
   function bryanHead() {
-    const g = new THREE.Group(), skin = new THREE.MeshStandardMaterial({ color: 0xe8b890, roughness: 0.6, emissive: 0x5a3020, emissiveIntensity: 0.2 });
+    const g = new THREE.Group(), skin = new THREE.MeshStandardMaterial({ color: 0x98716b, roughness: 0.65, emissive: 0x98716b, emissiveIntensity: 0.3 });
     const add = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); g.add(m); return m; };
-    const dark = new THREE.MeshStandardMaterial({ color: 0x15100c, roughness: 0.5 }), white = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.12 });
-    add(new THREE.SphereGeometry(1, 48, 36), skin, 0, 0, 0, 0.92, 1.12, 0.95);
+    const dark = new THREE.MeshStandardMaterial({ color: 0x15100c, roughness: 0.5 });
+    // Bryan's photo, projected flat onto the front of the head; the back half samples the plain-skin corner
+    const hg = new THREE.SphereGeometry(1, 64, 48), hp = hg.attributes.position, hu = hg.attributes.uv;
+    for (let i = 0; i < hp.count; i++) { const f = hp.getZ(i) > 0.02; hu.setXY(i, f ? hp.getX(i) * 0.5 + 0.5 : 0.01, f ? hp.getY(i) * 0.5 + 0.5 : 0.01); }
+    const ftex = new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}bryan.jpg`); ftex.colorSpace = THREE.SRGBColorSpace; ftex.anisotropy = 4;
+    const face = new THREE.MeshStandardMaterial({ map: ftex, roughness: 0.65, emissive: 0xffffff, emissiveMap: ftex, emissiveIntensity: 0.3 });
+    add(hg, face, 0, 0, 0, 0.92, 1.12, 0.95);
     add(new THREE.SphereGeometry(1.0, 40, 24, 0, 6.3, 0, 1.25), dark, 0, 0.2, -0.08, 0.97, 1.05, 1.0);
-    for (const sx of [-1, 1]) {
-      add(new THREE.SphereGeometry(0.2, 16, 12), skin, sx * 0.92, 0, 0, 0.5, 1, 0.8);
-      add(new THREE.SphereGeometry(0.17, 20, 16), white, sx * 0.34, 0.2, 0.82, 1, 0.8, 0.5);
-      add(new THREE.SphereGeometry(0.08, 14, 12), dark, sx * 0.34, 0.2, 0.92);
-      add(new THREE.BoxGeometry(0.34, 0.06, 0.06), dark, sx * 0.34, 0.45, 0.88).rotation.z = -sx * 0.22;
-      add(new THREE.TorusGeometry(0.25, 0.03, 8, 28), dark, sx * 0.34, 0.2, 0.9);
-      add(new THREE.SphereGeometry(0.16, 14, 10), new THREE.MeshStandardMaterial({ color: 0xff8a8a, transparent: true, opacity: 0.5 }), sx * 0.58, -0.18, 0.72, 1, 0.6, 0.4);
-    }
-    add(new THREE.BoxGeometry(0.2, 0.03, 0.03), dark, 0, 0.22, 0.93);
-    add(new THREE.SphereGeometry(0.13, 16, 12), skin, 0, -0.06, 0.95, 1, 1.2, 1);
-    const grin = add(new THREE.TorusGeometry(0.36, 0.07, 10, 28, Math.PI), new THREE.MeshStandardMaterial({ color: 0x7a1010 }), 0, -0.3, 0.84); grin.rotation.z = Math.PI;
-    add(new THREE.BoxGeometry(0.52, 0.12, 0.05), white, 0, -0.4, 0.86);
+    for (const sx of [-1, 1]) add(new THREE.SphereGeometry(0.2, 16, 12), skin, sx * 0.92, 0, 0, 0.5, 1, 0.8);
     const hat = add(new THREE.ConeGeometry(0.42, 1.0, 24), new THREE.MeshStandardMaterial({ color: 0xff2a8a, emissive: 0xff2a8a, emissiveIntensity: 0.6 }), 0.2, 1.5, 0); hat.rotation.z = -0.2;
     add(new THREE.SphereGeometry(0.12, 12, 10), new THREE.MeshStandardMaterial({ color: 0xffe14a, emissive: 0xffe14a, emissiveIntensity: 1.5 }), 0.3, 2.02, 0);
     const horn = new THREE.MeshStandardMaterial({ color: 0xc8a070, roughness: 0.6, emissive: 0x4a3018, emissiveIntensity: 0.5 });
@@ -387,7 +381,7 @@ export function createKart(ctx) {
   function runFinale(dt) {
     const f = finale;
     if (!bryan) {
-      bryan = bryanHead(); bryan.scale.setScalar(10); scene.add(bryan);
+      bryan = bryanHead(); bryan.scale.setScalar(16); scene.add(bryan);
       f.dx = 0; f.dz = -1; f.bx = 0; f.bz = -34; f.top = domeY(0);
       bryan.rotation.y = Math.atan2(-f.dx, -f.dz); scene.getObjectByName('summit').visible = false;
       $('item').style.display = 'none';
@@ -537,7 +531,7 @@ export function createKart(ctx) {
       for (const a of ais) {
         if (a.stun > 0) a.stun -= dt;
         // rubber-banding keeps the pack close, Mario Kart style
-        const band = clamp(1 + (me.total - a.d) / 500, 0.9, 1.12);
+        const hot = a.v >= 26, band = clamp(1 + (me.total - a.d) / (hot ? 170 : 500), 0.9, hot ? 1.22 : 1.12); // the two fastest rivals fight for the win; top 3 stays easy
         const tv = a.d >= FIN ? 0 : a.stun > 0 ? 4 : a.v * band * (1 - 0.3 * at(a.d + 10).c);
         a.sp = lerp(a.sp, tv, clamp((a.stun > 0 ? 5 : 1.2) * dt, 0, 1)); a.d += a.sp * dt;
         if (!a.fin && a.d >= FIN) a.fin = now;
@@ -613,5 +607,5 @@ export function createKart(ctx) {
     if (!done) net.state = { ...net.state, st: 'kart', n: ctx.name, ck: pick, j: joinClock, p: [r2(me.x), r2(me.y), r2(me.z)], r: r2(me.h + me.slip), pr: Math.round(me.total), fin: me.fin ? 1 : 0, kp: ph === 'count' || (ph === 'race') ? 'go' : ph, el: Math.round(now - t0) };
   }
 
-  return { scene, camera, update, me, lapLen: N, track: S, look: { bloom: [0.4, 0.55, 0.95], exposure: 1.15, vignette: 1.0, sat: 1.25, shadowRange: 60 }, dispose() { alive = false; offs.forEach((f) => f()); eng.stop(); music(null); } };
+  return { scene, camera, update, me, lapLen: N, track: S, look: { bloom: [0.4, 0.55, 0.95], exposure: 1.15, vignette: 1.0, sat: 1.25, shadowRange: 60, batch: [car, ...ais.map((a) => a.m), ...boxes.map((b) => b.m), ...clubs.flatMap((c) => c.singers.map((q) => q.p))] }, dispose() { alive = false; offs.forEach((f) => f()); eng.stop(); music(null); } };
 }

@@ -26,6 +26,7 @@ function createArpg(ctx, cfg) {
     boxes.push({ x0: n.x - 0.4, x1: n.x + 0.4, z0: n.z - 0.4, z1: n.z + 0.4, h: 2 });
     return { ...n, obj, mark };
   });
+  const wdir = new THREE.Vector3();
   const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 40, 12, 1, true), new THREE.MeshBasicMaterial({ color: cfg.beaconColor || 0xffe14a, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false }));
   beacon.position.y = 20; scene.add(beacon);
 
@@ -528,7 +529,9 @@ function createArpg(ctx, cfg) {
     // objective + beacon
     const at = phase?.at && (typeof phase.at === 'function' ? phase.at(api) : phase.at);
     beacon.visible = !!at; if (at) beacon.position.set(at[0], 20, at[1]);
-    $('obj').innerHTML = !coop.ready ? 'Syncing with party…' : phase ? `${phase.text(api)}<small>${zoneName} · party of ${1 + coop.avatars.size}</small>` : 'Victory!';
+    let way = '';
+    if (at) { const dx = at[0] - me.x, dz = at[1] - me.z, d = Math.hypot(dx, dz); if (d > 12) { camera.getWorldDirection(wdir); const rel = Math.atan2(dx, dz) - Math.atan2(wdir.x, wdir.z); way = ` <span style="display:inline-block;color:#ffe14a;transform:rotate(${(-rel).toFixed(2)}rad)">⬆</span> <span style="color:#ffe14a">${Math.round(d)}m</span>`; } }
+    $('obj').innerHTML = !coop.ready ? 'Syncing with party…' : phase ? `${phase.text(api)}${way}<small>${zoneName} · party of ${1 + coop.avatars.size}</small>` : 'Victory!';
     if (s.ph !== lastPh) { if (lastPh >= 0 && phase?.banner) { ui.banner(phase.banner); sfx.quest(); } lastPh = s.ph; }
 
     // frames
@@ -551,7 +554,7 @@ function createArpg(ctx, cfg) {
     if (s.ph >= cfg.phases.length && !won && rollT <= 0) { won = true; ui.banner(cfg.winText, 4000); ctx.win(); }
   }
 
-  return { scene, camera, update, look: cfg.look, me, drops, gainXp, useAbility, coop, ragdolls, dispose() { coop.dispose(); music(null); } };
+  return { scene, camera, update, look: { ...cfg.look, batch: [body, mountObj, beacon, ...npcs.flatMap((n) => [n.obj, n.mark]), ...gates.map((g) => g.mesh), ...nodes.map((n) => n.m)].filter(Boolean) }, me, drops, gainXp, useAbility, coop, ragdolls, dispose() { coop.dispose(); music(null); } };
 }
 
 // =====================================================================
