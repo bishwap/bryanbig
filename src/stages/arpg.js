@@ -503,6 +503,7 @@ function createArpg(ctx, cfg) {
     let prompt = '';
     npcs.forEach((n, i) => {
       const active = phase?.talk?.npc === i;
+      anim(n.obj, dt, false, 0);
       n.mark.visible = active; n.mark.position.y = 3.4 + Math.sin(performance.now() / 300) * 0.15;
       if (active && Math.hypot(me.x - n.x, me.z - n.z) < 4.5) {
         prompt = `${isTouch ? 'Tap 💬' : 'Press E'} to talk to ${n.name}`;
