@@ -6,7 +6,11 @@ const PREFIX = 'bucksquest-v1';
 // Tiny relay-based multiplayer: every client publishes its own state ~10Hz,
 // events are broadcast to the room, and one "host" per stage publishes the world snapshot.
 export class Net {
+  // a tab that just came back keeps yielding host for a moment, so it resumes from fresh snapshots
+  get bg() { return document.hidden || performance.now() - this.visT < 900; }
   constructor() {
+    this.visT = -1e9;
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) this.visT = performance.now(); });
     this.id = Math.random().toString(36).slice(2, 8);
     this.peers = new Map();
     this.handlers = new Map();
@@ -58,7 +62,7 @@ export class Net {
     const now = performance.now();
     for (const [id, p] of this.peers) if (now - p.t > 4000) this.peers.delete(id);
     if (!this.connected) return;
-    this.client.publish(`${this.base}/s/${this.id}`, JSON.stringify({ f: this.id, ...this.state, bg: document.hidden ? 1 : 0 }));
+    this.client.publish(`${this.base}/s/${this.id}`, JSON.stringify({ f: this.id, ...this.state, bg: this.bg ? 1 : 0 }));
   }
 
   _dispatch(m) {

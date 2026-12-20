@@ -382,11 +382,10 @@ function createArpg(ctx, cfg) {
     const s = sh();
     // boss phases live in shared state, so a client that missed a packet still gets the banner
     if (s.rg && rageSeen !== s.rg[0] + ':' + s.rg[1]) {
-      rageSeen = s.rg[0] + ':' + s.rg[1];
-      if (coop.ents.has(s.rg[0])) {
-        ui.banner(s.rg[1] === 2 ? `${s.rg[4].split(',')[0].toUpperCase()} IS ENRAGED<small>Faster, angrier, more red zones. Finish it!</small>` : 'PHASE 2<small>Reinforcements incoming. Keep moving.</small>', 2200);
-        sfx.boom(); fx.ring(s.rg[2], s.rg[3], 12, 0xff3030, 0.6);
-      }
+      const prev = rageSeen.startsWith(s.rg[0] + ':') ? +rageSeen.split(':')[1] : 0, [id, n, x, z, name] = s.rg;
+      rageSeen = id + ':' + n;
+      const show = (k) => { ui.banner(k === 2 ? `${name.split(',')[0].toUpperCase()} IS ENRAGED<small>Faster, angrier, more red zones. Finish it!</small>` : 'PHASE 2<small>Reinforcements incoming. Keep moving.</small>', 2200); sfx.boom(); fx.ring(x, z, 12, 0xff3030, 0.6); };
+      if (coop.ents.has(id)) { if (n === 2 && prev < 1) { show(1); setTimeout(() => show(2), 2300); } else show(n); }
     }
     const phase = cfg.phases[s.ph];
     if (!iso && input.locked) {

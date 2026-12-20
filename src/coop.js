@@ -38,7 +38,7 @@ export class Coop {
   get hostId() {
     // a backgrounded tab stops simulating, so it ranks behind every visible player
     const BG = 1e15;
-    let best = this.net.id, bj = this.joinClock + (document.hidden ? BG : 0);
+    let best = this.net.id, bj = this.joinClock + (this.net.bg ? BG : 0);
     for (const p of this.net.peersIn(this.stage)) {
       const j = p.j + (p.bg ? BG : 0);
       if (j < bj || (j === bj && p.f < best)) { best = p.f; bj = j; }
@@ -78,7 +78,7 @@ export class Coop {
       if (this.hostId === this.net.id) return;
     }
     if (this.ready && m.f !== this.hostId) return;
-    this.gotSnap = true;
+    this.gotSnap = true; if (m.f !== this.net.id) this.wasHost = false;
     this.shared = m.sh;
     const seen = new Set();
     for (const row of m.e) {
