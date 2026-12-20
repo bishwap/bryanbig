@@ -50,7 +50,12 @@ function gong() {
 }
 
 export const sfx = {
-  shot() { noise(0.12, { vol: 0.35, freq: 2400 }); tone(180, 0.08, { type: 'sawtooth', vol: 0.18, slide: -120 }); },
+  shot(g) {
+    if (g === 'ak') { noise(0.16, { vol: 0.42, freq: 1500 }); tone(120, 0.12, { type: 'sawtooth', vol: 0.24, slide: -70 }); }
+    else if (g === 'aug') { noise(0.09, { vol: 0.34, freq: 3200 }); tone(260, 0.06, { type: 'square', vol: 0.14, slide: -150 }); }
+    else if (g === 'awp') { noise(0.5, { vol: 0.5, freq: 900 }); tone(70, 0.4, { type: 'sawtooth', vol: 0.32, slide: -40 }); noise(0.9, { vol: 0.12, freq: 500, at: 0.1 }); }
+    else { noise(0.1, { vol: 0.3, freq: 2600 }); tone(200, 0.07, { type: 'sawtooth', vol: 0.16, slide: -120 }); }
+  },
   eshot() { noise(0.1, { vol: 0.12, freq: 1500 }); },
   hit() { tone(900, 0.04, { vol: 0.12 }); },
   kill() { tone(660, 0.07, { vol: 0.15 }); tone(990, 0.1, { vol: 0.15, at: 0.07 }); },

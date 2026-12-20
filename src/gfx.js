@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { batchStatic } from './batch.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -80,6 +81,8 @@ export class Gfx {
     }
     this._applyLevel();
     this.scan();
+    if (look.batch) batchStatic(stage.scene, look.batch);
+    this.level0 = this.level; this.ema0 = 0; this.locked = false;
   }
 
   // Upgrade any newly added meshes: PBR materials and shadow flags.
@@ -117,9 +120,15 @@ export class Gfx {
     this.composer.render(dt);
     // drop quality when the device can't keep up
     this.age += dt; this.ema += (dt * 1000 - this.ema) * 0.05;
-    if (!Q && this.age > 3 && this.level < 3) {
-      this.slow = this.ema > 36 ? this.slow + dt : 0;
-      if (this.slow > 2.5) { this.level++; this.slow = 0; this.age = 1; this._applyLevel(); }
+    if (!Q && this.age > 3 && !this.locked) {
+      // aim for 60: step down while frames take over 21 ms. If the lowest level is no faster
+      // (a 30 Hz screen cap, or the script is the bottleneck), go back to the look we started with.
+      this.slow = this.ema > 21 ? this.slow + dt : 0;
+      if (this.slow > 2) {
+        if (!this.ema0) this.ema0 = this.ema;
+        if (this.level < 3) this.level++; else { this.locked = true; if (this.ema > this.ema0 * 0.85) this.level = this.level0; }
+        this.slow = 0; this.age = 1; this._applyLevel();
+      }
     }
   }
 
