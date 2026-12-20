@@ -135,6 +135,7 @@ function createArpg(ctx, cfg) {
   }
 
   const coop = new Coop(ctx, cfg.id, scene, {
+    noCredit: (e) => !!cfg.kinds[e.k].extra,
     makeEnemy(e) {
       const g = cfg.kinds[e.k].make();
       if (isElite(e)) {
@@ -737,7 +738,7 @@ export function createWow(ctx) {
       slime: { name: 'Scam Caller', hp: 55, speed: 3.1, dmg: 6, range: 1.7, rate: 1.3, aggro: 10, color: 0xdfe6f2, make: () => caller(0), radius: 0.6, rag: { shirt: 0x2a3350, pants: 0x24283a }, lines: CALLS },
       terra: { name: 'Tech Support Agent', hp: 90, speed: 3.4, dmg: 9, range: 1.9, rate: 1.4, aggro: 13, color: 0x7fb4ff, make: () => caller(1), radius: 0.6, rag: { shirt: 0x1f5fae, pants: 0x1c2030 }, lines: CALLS },
       tso: { name: '“Steve from Microsoft” <Team Lead>', hp: 520, speed: 3.6, dmg: 13, range: 2.6, rate: 1.3, aggro: 18, color: 0xb01818, named: true, height: 2.2, scale: 1.7, make: () => caller(2), radius: 1.1, rag: { shirt: 0x8c1414, pants: 0x101018 }, lines: { idle: ['I am the supervisor, sir', 'This call is being recorded for training', 'Sir, I am Steve. From Microsoft.', 'Kindly do the needful or I will escalate', 'Your refund is processing, give me remote access'], die: ['I will be escalating this!', 'My name was never Steve...'] } },
-      fan: { name: 'Bryan Admirer', hp: 70, speed: 4.3, dmg: 5, range: 1.6, rate: 1.1, aggro: 22, color: 0xff5a9a, make: fan, radius: 0.55, rag: { shirt: 0xff8ab8, pants: 0x2a2a3a, skin: 0xf0c8a8, hair: 0x5a3a40 }, lines: FANS },
+      fan: { name: 'Bryan Admirer', hp: 70, speed: 4.3, dmg: 5, range: 1.6, rate: 1.1, aggro: 22, color: 0xff5a9a, make: fan, extra: 1, radius: 0.55, rag: { shirt: 0xff8ab8, pants: 0x2a2a3a, skin: 0xf0c8a8, hair: 0x5a3a40 }, lines: FANS },
       kraken: { name: 'Tapi-Oka, Guardian of the Gate', hp: 1500, speed: 2.3, dmg: 14, range: 3.6, rate: 1.6, aggro: 32, color: 0xe8c9a0, boss: true, height: 5.6, make: kraken, radius: 1.8, aoe: { every: 4.5, r: 4.2, delay: 1.6, d: 28 }, summon: 'slime' },
     },
     abilities: [
