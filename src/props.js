@@ -94,3 +94,32 @@ export function appleBin() {
   const s = poster('apple', 1.6, 0.3); s.position.set(0, 0.6, 0.46); g.add(s);
   return g;
 }
+
+// A very large, very angry blue sea serpent that circles the sky. Any resemblance is intentional.
+export function skySerpent({ radius = 62, height = 34, len = 26, size = 2.2 } = {}) {
+  const g = new THREE.Group(), M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, fog: false, ...o });
+  const blue = M(0x2f6fd0), belly = M(0xf2e3b0), white = M(0xf4f6ff, { side: THREE.DoubleSide }), red = M(0xb01020), dark = M(0x16306a), eye = new THREE.MeshBasicMaterial({ color: 0xff2a2a, fog: false });
+  const segG = new THREE.SphereGeometry(1, 16, 12), finG = new THREE.ConeGeometry(0.5, 1.5, 4), segs = [];
+  for (let i = 0; i < len; i++) {
+    const k = i / (len - 1), r = size * (i === 0 ? 1.25 : 1 - k * 0.72), sg = new THREE.Group();
+    const b = new THREE.Mesh(segG, blue); b.scale.set(r, r, r * 1.5); sg.add(b);
+    const u = new THREE.Mesh(segG, belly); u.scale.set(r * 0.82, r * 0.7, r * 1.45); u.position.y = -r * 0.42; sg.add(u);
+    if (i > 0 && i % 3 === 1 && i < len - 2) { const f = new THREE.Mesh(finG, white); f.scale.set(r * 0.35, r * 1.3, r * 1.6); f.position.y = r * 1.5; sg.add(f); }
+    if (i === len - 1) for (const a of [-0.7, 0, 0.7]) { const f = new THREE.Mesh(finG, white); f.scale.set(r * 0.5, r * 3.2, r * 2.4); f.rotation.x = -Math.PI / 2; f.rotation.z = a; f.position.z = -r * 2; sg.add(f); }
+    g.add(sg); segs.push(sg);
+  }
+  const h = segs[0], r = size * 1.25, cone = new THREE.ConeGeometry(1, 1, 10);
+  const add = (geo, m, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x * r, y * r, z * r); o.scale.set(sx * r, sy * r, sz * r); o.rotation.set(rx, ry, rz); h.add(o); return o; };
+  add(segG, blue, 0, 0.25, 1.25, 0.95, 0.5, 1.0); add(segG, belly, 0, -0.62, 1.05, 0.85, 0.3, 0.95, 0.5); // upper + dropped lower jaw
+  add(segG, red, 0, -0.2, 1.1, 0.7, 0.3, 0.8, 0.25);
+  for (const sx of [-1, 1]) {
+    add(segG, eye, sx * 0.62, 0.52, 1.35, 0.17, 0.11, 0.2, 0, 0, sx * 0.5); add(new THREE.BoxGeometry(1, 1, 1), dark, sx * 0.6, 0.72, 1.35, 0.5, 0.1, 0.5, 0, 0, -sx * 0.45);
+    for (const z of [1.95, 1.65]) { add(cone, white, sx * 0.45, -0.08, z, 0.09, 0.42, 0.09, Math.PI); add(cone, white, sx * 0.4, -0.5, z - 0.15, 0.08, 0.34, 0.08); }
+    add(new THREE.CylinderGeometry(0.06, 0.02, 2.6, 6), blue, sx * 1.15, -0.5, 1.5, 1, 1, 1, 0.7, 0, -sx * 0.9); // whiskers
+    add(finG, white, sx * 0.95, 0.2, 0.2, 0.5, 1.4, 1.6, 0, 0, -sx * 1.2);
+  }
+  for (const [x, zr] of [[0, 0], [-0.5, 0.5], [0.5, -0.5]]) add(cone, dark, x, 1.25 - Math.abs(x) * 0.5, 0.5, 0.22, x ? 1.0 : 1.5, 0.3, -0.25, 0, zr);
+  let t = Math.random() * 20; const P = new THREE.Vector3(), N = new THREE.Vector3();
+  const at = (u, o) => o.set(Math.cos(u * 0.16) * radius, height + Math.sin(u * 0.45) * 7 + Math.sin(u * 2.2) * 2.2, Math.sin(u * 0.16) * radius * 0.8);
+  return { obj: g, update(dt) { t += dt; segs.forEach((sg, i) => { const u = t - i * 0.33 * (size / 2.2); at(u, P); at(u + 0.05, N); sg.position.copy(P); sg.lookAt(N); }); } };
+}

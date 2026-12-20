@@ -35,6 +35,20 @@ function noise(dur, { vol = 0.3, freq = 1200, q = 0.7, at = 0, type = 'lowpass',
   s.connect(f); f.connect(g); g.connect(dest || master); s.start(t); s.stop(t + dur + 0.02);
 }
 
+// Big bronze gong: a thump, then inharmonic partials that bloom and beat for several seconds.
+function gong() {
+  if (!ac) return;
+  const t = ac.currentTime + 0.02, out = ac.createGain(); out.gain.value = 1.5; out.connect(master);
+  [[1, 1, 6.5, 0.01], [1.003, 0.7, 6.5, 0.01], [1.52, 0.55, 5.5, 0.05], [2.01, 0.6, 5, 0.12], [2.74, 0.42, 4.2, 0.25], [3.02, 0.3, 4, 0.3], [3.77, 0.26, 3.4, 0.4], [4.09, 0.2, 3.2, 0.45], [5.21, 0.15, 2.6, 0.5], [6.6, 0.1, 2.2, 0.55]].forEach(([m, v, dur, atk]) => {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(74 * m * 1.012, t); o.frequency.exponentialRampToValueAtTime(74 * m, t + 0.6);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v * 0.42, t + atk); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.05);
+  });
+  tone(52, 0.5, { type: 'sine', vol: 0.9, slide: -14 });
+  noise(0.25, { vol: 0.5, freq: 900 }); noise(3.2, { vol: 0.16, freq: 3200, q: 1.2, type: 'bandpass', at: 0.12 });
+}
+
 export const sfx = {
   shot() { noise(0.12, { vol: 0.35, freq: 2400 }); tone(180, 0.08, { type: 'sawtooth', vol: 0.18, slide: -120 }); },
   eshot() { noise(0.1, { vol: 0.12, freq: 1500 }); },
@@ -46,6 +60,7 @@ export const sfx = {
   magin() { noise(0.06, { vol: 0.4, freq: 1800 }); tone(160, 0.08, { type: 'square', vol: 0.16, slide: -60 }); tone(1300, 0.18, { type: 'sine', vol: 0.07, at: 0.02 }); },
   rack() { noise(0.04, { vol: 0.3, freq: 2600, type: 'highpass' }); noise(0.05, { vol: 0.35, freq: 2000, at: 0.09 }); tone(700, 0.03, { vol: 0.08, at: 0.09 }); },
   reload() { tone(300, 0.04, { vol: 0.1 }); tone(420, 0.05, { vol: 0.1, at: 0.25 }); },
+  gong,
   ui() { tone(520, 0.05, { vol: 0.12 }); },
   pickup() { tone(700, 0.06, { vol: 0.15 }); tone(1050, 0.1, { vol: 0.15, at: 0.06 }); },
   bolt() { tone(700, 0.15, { type: 'triangle', vol: 0.15, slide: -400 }); },
@@ -69,7 +84,10 @@ const TRACKS = {
   fps: { bpm: 126, root: 73.4, bass: [0, 0, , 0, , 0, 3, , 0, 0, , 0, , 1, , 1], lead: [], leadType: 'square', kick: [0, 6, 10], hat: [2, 4, 8, 12, 14] },
   wow: { bpm: 84, root: 146.8, bass: [0, , , , 7, , , , 5, , , , 3, , , ,], lead: [12, 14, 15, 19, 17, 15, 14, 12, 10, 12, 14, 15, 14, , 12, ,], leadType: 'triangle', kick: [], hat: [] },
   diablo: { bpm: 70, root: 55, bass: [0, , , 0, , , 1, , 0, , , 0, , , 6, ,], lead: [12, , , , 13, , , , 18, , , , 13, , , ,], leadType: 'sine', kick: [0, 8], hat: [] },
-  kart: { bpm: 158, root: 110, bass: [0, 12, 0, 12, 0, 12, 0, 12, -4, 8, -4, 8, -2, 10, -2, 10], lead: [12, 15, 19, 24, 19, 15, 12, 15, 8, 12, 15, 20, 10, 14, 17, 22], leadType: 'sawtooth', kick: [0, 4, 8, 12], hat: [2, 6, 10, 14] },
+  // Original 156 bpm eurobeat: galloping octave bass, supersaw lead, 16th arps, claps. Eight bars, Am F G Em | Am F G E.
+  kart: { bpm: 156, root: 110, prog: [[0, 0], [-4, 1], [-2, 1], [-5, 0], [0, 0], [-4, 1], [-2, 1], [-5, 1]], bass: [0, , 12, 0, 0, , 12, 0, 0, , 12, 0, 0, 12, 0, 12], arp: 1, saw: 1, clap: [4, 12], kick: [0, 4, 8, 12], hat: [2, 6, 10, 14], lead: [], leadType: 'sawtooth',
+    leadBars: [[12, , 12, 10, 12, , 15, , 14, , 12, , 10, , 12, ,], [8, , 8, 7, 8, , 12, , 10, , 8, , 7, , 5, ,], [10, , 10, 8, 10, , 14, , 12, , 10, , 14, , 17, ,], [19, , , 17, , , 15, , 14, , 12, , 14, , 11, ,],
+      [12, , 15, , 19, , 24, , 22, , 19, , 15, , 19, ,], [20, , 17, , 12, , 17, , 20, , 24, , 20, , 17, ,], [22, , 19, , 14, , 19, , 22, , 26, , 22, , 19, ,], [23, , , 20, , , 16, , 20, , 23, , 28, , , ,]] },
 };
 
 export function music(name) {
@@ -81,9 +99,13 @@ export function music(name) {
   musicTimer = setInterval(() => {
     while (next < ac.currentTime + 0.25) {
       const s = i % 16, at = next - ac.currentTime;
-      const b = tr.bass[s], l = tr.lead[s];
+      const bar = Math.floor(i / 16), [pr, maj] = tr.prog ? tr.prog[bar % tr.prog.length] : [0, 0];
+      const b = tr.bass[s] === undefined ? undefined : tr.bass[s] + pr, l = tr.leadBars ? tr.leadBars[bar % tr.leadBars.length][s] : tr.lead[s];
       if (b !== undefined) tone(tr.root * 2 ** (b / 12), step * 1.6, { type: 'sawtooth', vol: 0.5, at, dest: musicGain });
       if (l !== undefined) tone(tr.root * 2 * 2 ** (l / 12), step * 1.2, { type: tr.leadType, vol: 0.3, at, dest: musicGain });
+      if (l !== undefined && tr.saw) for (const dt of [1.007, 0.993, 0.5]) tone(tr.root * 2 * 2 ** (l / 12) * dt, step * 1.7, { type: 'sawtooth', vol: 0.16, at, dest: musicGain });
+      if (tr.arp) tone(tr.root * 4 * 2 ** ((pr + [0, maj ? 4 : 3, 7, 12][s % 4]) / 12), step * 0.8, { type: 'square', vol: 0.09, at, dest: musicGain });
+      if (tr.clap?.includes(s)) noise(0.09, { vol: 0.5, freq: 1800, q: 1.5, type: 'bandpass', at, dest: musicGain });
       if (tr.kick.includes(s)) tone(120, 0.12, { type: 'sine', vol: 0.9, slide: -80, at, dest: musicGain });
       if (tr.hat.includes(s)) noise(0.03, { vol: 0.3, freq: 6000, type: 'highpass', at, dest: musicGain });
       next += step; i++;

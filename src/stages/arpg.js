@@ -5,6 +5,7 @@ import { makeRagdoll } from '../ragdoll.js';
 import { sfx, music } from '../audio.js';
 import { noiseNormal, motes } from '../gfx.js';
 import { poster, billboard, solarArray, bucket, hotpot, tennisCourt, appleBin } from '../props.js';
+import { animeChar, animAnime, callerDress, heroDress, npcDress } from '../anime.js';
 import { FX, box, wall, makeDude, animDude, textSprite, emojiSprite, canvasTex, collide, rand, clamp, angLerp } from '../util.js';
 
 // Shared action-RPG engine used by Stage 2 (third-person, WoW-style) and Stage 3 (isometric, Diablo-style).
@@ -56,7 +57,7 @@ function createArpg(ctx, cfg) {
   const MN = cfg.manaName || 'mana';
   function pickClass(i) {
     if (me.cls) return; me.cls = cfg.classes[i]; $('cpick').style.display = 'none'; sfx.quest();
-    body.userData.torso.material.color.set(me.cls.color);
+    body.userData.clsColor = me.cls.color; (body.userData.torso || body.userData.fallback?.userData.torso)?.material.color.set(me.cls.color);
     ui.toast(`You are a <b>${me.cls.name}</b>. ${me.cls.desc}`);
     if (me.cls.sig) { abil[4] = me.cls.sig; const el = ui.hud.querySelectorAll('.bar .ab')[4]; el.title = me.cls.sig.name; el.childNodes[1].textContent = me.cls.sig.icon; const tb = input.touchRoot.querySelector('[data-id=a5]'); if (tb) { tb.firstChild.textContent = me.cls.sig.icon; if (tb.children[0]) tb.children[0].textContent = SUB[me.cls.sig.type]; } ui.toast(`<b>Class move (5):</b> ${me.cls.sig.icon} ${me.cls.sig.name}`); }
   }
@@ -98,11 +99,11 @@ function createArpg(ctx, cfg) {
   }
   const ragdolls = [], pick = (a) => a[(Math.random() * a.length) | 0];
   let talkT = 3, voiceT = 0;
-  function say(line, x, z, color = '#fff') {
+  function say(line, x, z, color = '#fff', voice = true) {
     const sp = textSprite('“' + line + '”', { size: 0.5, color, font: 'bold 40px system-ui,sans-serif', wide: 2 }); sp.position.set(x, 2.7, z);
     fx.add(sp, 2.6, (o, k, dt) => { o.position.y += dt * 0.25; o.material.opacity = Math.min(1, k * 4); });
     const now = performance.now();
-    if (window.speechSynthesis && now > voiceT && Math.hypot(x - me.x, z - me.z) < 16 && !speechSynthesis.speaking) {
+    if (voice && window.speechSynthesis && now > voiceT && Math.hypot(x - me.x, z - me.z) < 16 && !speechSynthesis.speaking) {
       voiceT = now + 6000;
       const u = new SpeechSynthesisUtterance(line), v = speechSynthesis.getVoices().find((v) => /en[-_]IN/i.test(v.lang));
       if (v) { u.voice = v; u.lang = v.lang; u.volume = 0.55; u.rate = 1.1; speechSynthesis.speak(u); }
@@ -155,9 +156,9 @@ function createArpg(ctx, cfg) {
       e.obj.position.y = hop;
       const s = (kd.scale || 1) * (e.flash > 0 ? 1.15 : 1) * (e.st ? 1.12 : 1) * (isElite(e) ? 1.45 : 1);
       e.obj.scale.set(s, s * (kd.hop ? 1 - hop * 0.25 : 1), s);
-      if (e.obj.userData.legL) animDude(e.obj, dt, e.moving, e.st);
+      anim(e.obj, dt, e.moving, e.st);
     },
-    animAvatar(a, p, dt, moving) { animDude(a.obj, dt, moving, 0); },
+    animAvatar(a, p, dt, moving) { anim(a.obj, dt, moving, 0); },
     elite: (e) => isElite(e),
     onDie(m) {
       const kd = cfg.kinds[m.k];
@@ -165,7 +166,7 @@ function createArpg(ctx, cfg) {
         const rv = m.rv || [rand(-5, 5), rand(-5, 5)];
         if (ragdolls.length > 14) ragdolls.shift().remove();
         ragdolls.push(makeRagdoll(scene, { x: m.x, z: m.z, r: Math.atan2(rv[0], rv[1]), vx: rv[0], vz: rv[1], vy: m.rv ? 10 : 5, scale: kd.scale || 1, ...kd.rag }));
-        if (kd.lines) say(pick(kd.lines.die), m.x, m.z, '#ffd0d0');
+        if (kd.lines) say(pick(kd.lines.die), m.x, m.z, kd.lines === FANS ? '#ffb0d8' : '#ffd0d0', kd.lines !== FANS);
       }
       fx.burst(m.x, 1, m.z, kd.color, kd.boss ? 60 : 12, kd.boss ? 12 : 5, kd.boss ? 0.3 : 0.14);
       const loot = cfg.loot[(Math.random() * cfg.loot.length) | 0];
@@ -489,7 +490,7 @@ function createArpg(ctx, cfg) {
       const tb = input.touchRoot.querySelector(`[data-id=a${i + 1}]`); if (tb && i > 0) tb.style.opacity = pct > 0 ? 0.35 : 1;
     }
     body.position.set(me.x, me.mt ? 1.0 : 0, me.z); body.rotation.y = me.r; body.visible = me.dead <= 0;
-    animDude(body, dt, moving && !me.mt, me.cast > 0);
+    anim(body, dt, moving && !me.mt, me.cast > 0);
     if (mountObj) { mountObj.visible = me.mt && me.dead <= 0; mountObj.position.set(me.x, 0, me.z); mountObj.rotation.y = me.r; }
 
     // camera
@@ -518,7 +519,7 @@ function createArpg(ctx, cfg) {
     if ((talkT -= dt) <= 0) {
       talkT = rand(2.4, 4.2);
       const near = [...coop.ents.values()].filter((e) => cfg.kinds[e.k].lines && Math.hypot(e.x - me.x, e.z - me.z) < 18);
-      if (near.length) { const e = pick(near); say(pick(cfg.kinds[e.k].lines.idle), e.x, e.z); }
+      if (near.length) { const e = pick(near); const L = cfg.kinds[e.k].lines; say(pick(L.idle), e.x, e.z, L === FANS ? '#ffb0d8' : '#fff', L !== FANS); }
     }
     cfg.tick?.(dt, camera.position.x, camera.position.z);
 
@@ -554,6 +555,12 @@ function createArpg(ctx, cfg) {
 // =====================================================================
 // Stage 2 — World of Bobacraft
 // =====================================================================
+// Rigged anime model when loaded, blocky dude until then.
+function anim(g, dt, moving, action) {
+  if (animAnime(g, dt, { moving, aim: action ? 1 : 0 })) return;
+  const d = g.userData.fallback || g; if (d.userData.legL) animDude(d, dt, moving, action);
+}
+const SKIN = [0xd9a883, 0xc8956e, 0xe2b592];
 function kraken() {
   const g = new THREE.Group();
   const cup = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.1, 3.4, 20), new THREE.MeshLambertMaterial({ color: 0xe8c9a0, transparent: true, opacity: 0.9 }));
@@ -579,18 +586,17 @@ const CALLS = {
 };
 // Scam call-centre staff: office wear, lanyard, headset with boom mic.
 function caller(tier) {
-  const shirt = [0xe9eef7, 0x7fb4ff, 0xb01818][tier], k = (Math.random() * 3) | 0;
-  const g = makeDude({ skin: [0xa9744f, 0x9a6642, 0xb98558][k], shirt, pants: tier === 2 ? 0x101018 : 0x24283a, hair: 0x0c0c0c, tie: tier === 2 ? 0xf2c230 : tier ? 0x1c2a55 : null });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x15161c, roughness: 0.5 });
-  const band = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.025, 6, 16, Math.PI), dark); band.position.set(0, 1.7, 0); g.add(band);
-  for (const sx of [-1, 1]) { const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.05, 12), dark); cup.rotation.z = Math.PI / 2; cup.position.set(sx * 0.26, 1.69, 0); g.add(cup); }
-  const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.26, 6), dark); boom.rotation.x = Math.PI / 2.4; boom.position.set(0.25, 1.62, 0.12); g.add(boom);
-  const micLed = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), new THREE.MeshStandardMaterial({ color: 0x40ff60, emissive: 0x40ff60, emissiveIntensity: 2 })); micLed.position.set(0.23, 1.57, 0.25); g.add(micLed);
-  g.add(box(0.03, 0.34, 0.02, 0x2a6ae0, { x: -0.07, y: 1.26, z: 0.2 }), box(0.03, 0.34, 0.02, 0x2a6ae0, { x: 0.07, y: 1.26, z: 0.2 }), box(0.16, 0.2, 0.02, 0xffffff, { y: 1.02, z: 0.21 }));
-  if (tier === 2 || k === 1) g.add(box(0.14, 0.03, 0.03, 0x0c0c0c, { y: 1.615, z: 0.23 }));
-  if (tier === 2) g.userData.armL.add(box(0.26, 0.34, 0.03, 0x8a5a2a, { y: -0.6, z: 0.12 }));
-  else { const ph = box(0.08, 0.16, 0.03, 0x15161c, { y: -0.64, z: 0.08, emissive: 0x3a7aff, glow: 0.6 }); g.userData.armR.add(ph); }
-  return g;
+  const vest = [0x2a3350, 0x1f5fae, 0x8c1414][tier], k = (Math.random() * 3) | 0;
+  const fb = makeDude({ skin: 0xb98558, shirt: vest, pants: 0x24283a, hair: 0x0c0c0c, tie: 0x1c2a55 });
+  return animeChar({ model: 'guy_b', height: 1.72, fallback: fb, tint: { Tops: vest, Bottoms: tier === 2 ? 0x30303a : 0x8088a0, Hair: [0x2a2a30, 0x3a2a22, 0x1c1c22][k], SKIN: SKIN[k] }, dress: callerDress(tier, k === 1) });
+}
+const FANS = {
+  idle: ['How big is it, Bryan?', 'Take me to dinner, Bryan!', 'Is it really as big as a Gyarados?', 'Bryan! Sign my boba!', 'Is the wagyu the only thing that is A5?', 'I heard you have solar panels...', 'Does it need its own seat on the plane?', 'Bryan, notice me!', 'Sophia never deserved you!', 'Hotpot for two?', 'Do you need a permit to carry that?', 'Mount Dick was named after you, right?'],
+  die: ['Call me, Bryan!', 'Worth it...', 'It really IS that big!', 'I will wait for you!', 'Tell Bryan I said hi...'],
+};
+function fan() {
+  const k = (Math.random() * 3) | 0, fb = makeDude({ shirt: 0xff5a9a, pants: 0x2a2a3a, hair: 0x3a1a20 });
+  return animeChar({ model: ['girl_c', 'maid_a', 'maid_b'][k], height: 1.62, fallback: fb, dress: npcDress('fan') });
 }
 function cybertruck() {
   const g = new THREE.Group();
@@ -703,39 +709,34 @@ export function createWow(ctx) {
       const s2 = textSprite('Mount Vendor · Autopilot not included', { size: 0.5, color: '#7fd4ff' }); s2.position.set(-10, 3.2, -74); scene.add(s2);
       return { gates, nodes };
     },
-    makeHero: () => {
-      const g = makeDude({ shirt: 0x6a3fb8, pants: 0x3a2a6a, hat: 0x4a2a8a });
-      const st = box(0.08, 1.9, 0.08, 0x8a5a2a, { x: 0.5, y: 1.1, z: 0.15 }); const orb = emojiSprite('🧋', 0.5); orb.position.set(0.5, 2.2, 0.15); g.add(st, orb);
-      return g;
-    },
+    makeHero: () => animeChar({ model: 'guy_a', height: 1.78, fallback: makeDude({ shirt: 0x6a3fb8, pants: 0x3a2a6a, hat: 0x4a2a8a }), tint: { Tops: 0xb9a0ff, Hair: 0x4a3a34 }, dress: heroDress(0x6a3fb8) }),
     npcs: [{
       x: 3.5, z: -4, r: -0.6, name: 'Linus <Tech Tipper>',
       make: () => {
-        const g = makeDude({ shirt: 0xf2601c, pants: 0x2a2a2a, hair: 0x7a5a30 });
-        g.add(box(0.44, 0.16, 0.06, 0x7a5a30, { y: 1.52, z: 0.22 }), box(0.5, 0.06, 0.32, 0x1c1c1c, { x: 0.42, y: 0.78, z: 0.3 }));
+        const g = animeChar({ model: 'guy_a', height: 1.8, fallback: makeDude({ shirt: 0xf2601c, pants: 0x2a2a2a, hair: 0x7a5a30 }), tint: { Tops: 0xff8a3a, Hair: 0xa07a48 }, dress: npcDress('linus') });
         const t = textSprite('Linus <Tech Tipper>', { size: 0.5, color: '#5cff5c' }); t.position.y = 2.6; g.add(t);
         return g;
       },
     }, {
       x: -5, z: -72, r: 0.5, name: 'Elon <Mount Vendor>',
       make: () => {
-        const g = makeDude({ shirt: 0x111111, pants: 0x1a1a1a, hair: 0x2a1a10 });
+        const g = animeChar({ model: 'guy_a', height: 1.86, fallback: makeDude({ shirt: 0x111111, pants: 0x1a1a1a, hair: 0x2a1a10 }), tint: { Tops: 0x3a3a40, Hair: 0x4a3a30 }, dress: npcDress('elon') });
         const t = textSprite('Elon <Mount Vendor>', { size: 0.5, color: '#5cff5c' }); t.position.y = 2.6; g.add(t);
         return g;
       },
     }, {
       x: 4, z: -170, r: -0.5, name: 'The Colonel <Customs Officer>',
       make: () => {
-        const g = makeDude({ shirt: 0xffffff, pants: 0xffffff, hair: 0xf0f0f0, tie: 0x111111 });
-        g.add(box(0.2, 0.12, 0.05, 0xf0f0f0, { y: 1.58, z: 0.22 }));
+        const g = animeChar({ model: 'guy_b', height: 1.76, fallback: makeDude({ shirt: 0xffffff, pants: 0xffffff, hair: 0xf0f0f0, tie: 0x111111 }), tint: { Tops: 0xffffff, Bottoms: 0xffffff, Hair: 0xffffff, Neck: 0x222222, Shoes: 0xffffff }, dress: npcDress('colonel') });
         const t = textSprite('The Colonel <Customs Officer>', { size: 0.5, color: '#5cff5c' }); t.position.y = 2.6; g.add(t);
         return g;
       },
     }],
     kinds: {
-      slime: { name: 'Scam Caller', hp: 55, speed: 3.1, dmg: 6, range: 1.7, rate: 1.3, aggro: 10, color: 0xdfe6f2, make: () => caller(0), radius: 0.6, rag: { shirt: 0xe9eef7, pants: 0x24283a }, lines: CALLS },
-      terra: { name: 'Tech Support Agent', hp: 90, speed: 3.4, dmg: 9, range: 1.9, rate: 1.4, aggro: 13, color: 0x7fb4ff, make: () => caller(1), radius: 0.6, rag: { shirt: 0x7fb4ff, pants: 0x1c2030 }, lines: CALLS },
-      tso: { name: '“Steve from Microsoft” <Team Lead>', hp: 520, speed: 3.6, dmg: 13, range: 2.6, rate: 1.3, aggro: 18, color: 0xb01818, named: true, height: 2.2, scale: 1.7, make: () => caller(2), radius: 1.1, rag: { shirt: 0xb01818, pants: 0x101018 }, lines: { idle: ['I am the supervisor, sir', 'This call is being recorded for training', 'Sir, I am Steve. From Microsoft.', 'Kindly do the needful or I will escalate', 'Your refund is processing, give me remote access'], die: ['I will be escalating this!', 'My name was never Steve...'] } },
+      slime: { name: 'Scam Caller', hp: 55, speed: 3.1, dmg: 6, range: 1.7, rate: 1.3, aggro: 10, color: 0xdfe6f2, make: () => caller(0), radius: 0.6, rag: { shirt: 0x2a3350, pants: 0x24283a }, lines: CALLS },
+      terra: { name: 'Tech Support Agent', hp: 90, speed: 3.4, dmg: 9, range: 1.9, rate: 1.4, aggro: 13, color: 0x7fb4ff, make: () => caller(1), radius: 0.6, rag: { shirt: 0x1f5fae, pants: 0x1c2030 }, lines: CALLS },
+      tso: { name: '“Steve from Microsoft” <Team Lead>', hp: 520, speed: 3.6, dmg: 13, range: 2.6, rate: 1.3, aggro: 18, color: 0xb01818, named: true, height: 2.2, scale: 1.7, make: () => caller(2), radius: 1.1, rag: { shirt: 0x8c1414, pants: 0x101018 }, lines: { idle: ['I am the supervisor, sir', 'This call is being recorded for training', 'Sir, I am Steve. From Microsoft.', 'Kindly do the needful or I will escalate', 'Your refund is processing, give me remote access'], die: ['I will be escalating this!', 'My name was never Steve...'] } },
+      fan: { name: 'Bryan Admirer', hp: 70, speed: 4.3, dmg: 5, range: 1.6, rate: 1.1, aggro: 22, color: 0xff5a9a, make: fan, radius: 0.55, rag: { shirt: 0xff8ab8, pants: 0x2a2a3a, skin: 0xf0c8a8, hair: 0x5a3a40 }, lines: FANS },
       kraken: { name: 'Tapi-Oka, Guardian of the Gate', hp: 1500, speed: 2.3, dmg: 14, range: 3.6, rate: 1.6, aggro: 32, color: 0xe8c9a0, boss: true, height: 5.6, make: kraken, radius: 1.8, aoe: { every: 4.5, r: 4.2, delay: 1.6, d: 28 }, summon: 'slime' },
     },
     abilities: [
@@ -753,9 +754,9 @@ export function createWow(ctx) {
       { text: () => '❓ Return to Linus', at: [3.5, -4], banner: 'VIALS RECOVERED<small>Return to Linus</small>', talk: { npc: 0, say: 'Barely expired, nice. The Sugar Gate is open and I taught you <i>Thermal Paste Nova</i>. Head north to the Great Wall and find Elon. He sells mounts. Allegedly.' } },
       { text: () => '❗ Travel north through the Sugar Gate and find Elon', at: [-5, -72], banner: 'THE SUGAR GATE IS OPEN<small>New spell: Thermal Paste Nova. Follow the road north.</small>', enter: (a) => a.clear('slime'), talk: { npc: 1, say: 'Walking to China? Not very first-principles. Take a Cybertruck: <i>press M to mount</i>. Full self-driving next year. The pass is held by Tech Support Agents and their boss, <i>Steve from Microsoft</i>. Clear them and the Great Wall opens.' } },
       { text: (a) => `Tech Support Agents: ${Math.min(8, a.kills)}/8 · ${a.count('tso') ? 'Defeat Steve from Microsoft' : '✓ Steve from Microsoft'}`, at: (a) => (a.kills >= 8 ? [0, -146] : [0, -112]), banner: 'MOUNT UNLOCKED: CYBERTRUCK<small>Press M to ride. Clear the pass and defeat Steve from Microsoft.</small>',
-        enter: (a) => { a.pack('terra', 10, 0, -112, 15); a.spawn('tso', 0, -146); a.sh.ts = 1; },
+        enter: (a) => { a.pack('terra', 10, 0, -112, 15); a.pack('fan', 4, 0, -96, 9); a.spawn('tso', 0, -146); a.sh.ts = 1; },
         done: (a) => a.sh.ts && a.kills >= 8 && a.count('tso') === 0 },
-      { text: () => '❗ Pass the Great Wall and clear customs with the Colonel', at: [4, -170], banner: 'THE GREAT WALL IS OPEN<small>New spell: Drop Tip. China is just ahead.</small>', talk: { npc: 2, say: 'Anything to declare? Eleven herbs? Spices? Good. One problem: the Gate of China is guarded by <i>Tapi-Oka</i>. Tanks in front, healers behind, and <i>don\'t stand in the boba</i>.' } },
+      { text: () => '❗ Pass the Great Wall and clear customs with the Colonel', at: [4, -170], banner: 'THE GREAT WALL IS OPEN<small>New spell: Drop Tip. China is just ahead.</small>', enter: (a) => a.pack('fan', 6, 0, -186, 10), talk: { npc: 2, say: 'Anything to declare? Eleven herbs? Spices? Good. One problem: the Gate of China is guarded by <i>Tapi-Oka</i>. Tanks in front, healers behind, and <i>don\'t stand in the boba</i>.' } },
       { text: () => '☠️ Defeat Tapi-Oka, Guardian of the Gate', at: [0, -215], banner: 'RAID BOSS<small>Tapi-Oka guards the Gate of China. Don\'t stand in the boba.</small>',
         enter: (a) => { a.spawn('kraken', 0, -218); a.sh.bs = 1; },
         done: (a) => a.sh.bs && a.count('kraken') === 0 },
@@ -911,12 +912,7 @@ export function createDiablo(ctx) {
       }
       return { gates };
     },
-    makeHero: () => {
-      const g = makeDude({ shirt: 0x2a6adf, pants: 0x30343c, hair: 0x1a1410, tie: 0xd5121a });
-      g.add(box(0.12, 0.16, 0.02, 0xffffff, { x: 0.12, y: 1.02, z: 0.22 }));
-      g.userData.armR.add(box(0.1, 0.12, 0.4, 0xd5121a, { y: -0.66, z: 0.16 }));
-      return g;
-    },
+    makeHero: () => animeChar({ model: 'guy_b', height: 1.76, fallback: makeDude({ shirt: 0x2a6adf, pants: 0x30343c, hair: 0x1a1410, tie: 0xd5121a }), tint: { Tops: 0x5a9aff, Hair: 0x6a5040 }, dress: npcDress('analyst') }),
     kinds: {
       intern: { name: 'Unpaid Intern', hp: 40, speed: 4.4, dmg: 5, range: 1.5, rate: 1.1, aggro: 14, color: 0x6ac0ff, make: intern },
       zombie: { name: 'Corporate Zombie', hp: 80, speed: 2.9, dmg: 10, range: 1.7, rate: 1.4, aggro: 14, color: 0x8fae7a, make: zombie },

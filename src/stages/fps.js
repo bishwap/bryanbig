@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Coop } from '../coop.js';
 import { isTouch } from '../input.js';
 import { sfx, music } from '../audio.js';
-import { poster, billboard, solarArray, bucket, hotpot, tennisCourt, appleBin } from '../props.js';
+import { poster, billboard, solarArray, bucket, hotpot, tennisCourt, appleBin, skySerpent } from '../props.js';
 import { makeViewmodel } from '../guns.js';
 import { animeChar, animAnime, maidDress } from '../anime.js';
 import { noiseNormal, canvasNormal, motes, glowTex } from '../gfx.js';
@@ -128,6 +128,7 @@ export function createFps(ctx) {
   [['chef', -29.94, -4, Math.PI / 2], ['sophia', -29.94, 20, Math.PI / 2], ['apple', 29.94, -6, -Math.PI / 2], ['big', 29.94, -20, -Math.PI / 2], ['tennis', 29.94, 6, -Math.PI / 2]].forEach(([id, x, z, ry]) => put(poster(id, 7), x, 4.2, z, ry));
   put(poster('kfc', 4), -11, 2.6, 3.03, 0); put(poster('hotpot', 4), 11, 2.6, 0.97, Math.PI); put(poster('boba', 3.6), -23.97, 1.8, -20, Math.PI / 2);
   put(billboard('kfc', 10, 9), -40, 0, -18, Math.PI / 2); put(billboard('hotpot', 10, 9), 40, 0, 14, -Math.PI / 2); put(billboard('glee', 10, 9), 6, 0, 40, Math.PI); put(billboard('sophia', 9, 9), -24, 0, 40, Math.PI);
+  const serpent = skySerpent(); scene.add(serpent.obj);
   put(bucket(7), 44, 18, -30); put(bucket(1.2), -25, 3, -19); put(bucket(1), 3, 0, -22.6);
   put(solarArray(8, 2), 0, 5.5, -29); put(solarArray(4, 1), -11, 4.5, 1.6); put(solarArray(4, 1), 11, 4.5, 1.6); put(solarArray(2, 2), 0, 3.2, -7);
   put(tennisCourt(8, 15), 22, 0, -3, 0); put(hotpot(), -24, 0, -14); put(hotpot(), -21, 0, -24.5); boxes.push({ x0: -25.1, x1: -22.9, z0: -15.1, z1: -12.9, h: 1 }, { x0: -22.1, x1: -19.9, z0: -25.6, z1: -23.4, h: 1 });
@@ -343,6 +344,7 @@ export function createFps(ctx) {
   let pitchKick = 0;
 
   function update(dt) {
+    serpent.update(dt);
     const s = sh();
     // look + move
     if (input.locked) {

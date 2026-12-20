@@ -146,7 +146,7 @@ function hub() {
 
 // ---------- Stage lifecycle ----------
 function startStage(def) {
-  clearInterval(hubTimer); hide(); sfx.ui(); initAudio();
+  clearInterval(hubTimer); hide(); initAudio(); sfx.gong();
   hud.innerHTML = ''; stageDef = def;
   document.body.classList.add('playing');
   const ctx = {

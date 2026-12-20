@@ -106,3 +106,57 @@ export function maidDress(earColor = 0x222222) {
     blaster.position.set(sgn * 0.13, 0.03, 0); r.handR.add(blaster);
   };
 }
+
+// ---- Outfits for the RPG stages. Bone space: +y up, -z is the character's front. ----
+const OFF = { dark: mat(0x15161c, { roughness: 0.5 }), led: new THREE.MeshBasicMaterial({ color: new THREE.Color(0x40ff60).multiplyScalar(2.5) }), strap: mat(0x2a6ae0), card: mat(0xf4f4f4), wood: mat(0x8a5a2a), gold: mat(0xf2c230, { metalness: 0.6, roughness: 0.35 }), glass: mat(0x0c0c0c), phone: new THREE.MeshBasicMaterial({ color: 0x6aa8ff }) };
+const CM = new Map(), cmat = (c, o) => CM.get(c) || CM.set(c, mat(c, o)).get(c);
+const put = (bone, g, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); bone?.add(o); return o; };
+const side = (r) => (r.handR.position.x < 0 ? -1 : 1);
+function headset(r) {
+  put(r.head, geo(THREE.TorusGeometry, 0.112, 0.011, 6, 20, Math.PI), OFF.dark, 0, 0.075, 0.005);
+  for (const sx of [-1, 1]) put(r.head, geo(THREE.CylinderGeometry, 0.042, 0.042, 0.034, 14), OFF.dark, sx * 0.112, 0.07, 0.005, 0, 0, Math.PI / 2);
+  put(r.head, geo(THREE.CylinderGeometry, 0.005, 0.005, 0.11, 6), OFF.dark, -0.1, 0.03, -0.05, Math.PI / 2, 0, -0.45);
+  put(r.head, geo(THREE.SphereGeometry, 0.014, 8, 6), OFF.led, -0.075, 0.03, -0.1);
+}
+function lanyard(r) {
+  for (const sx of [-1, 1]) put(r.chest, geo(THREE.BoxGeometry, 0.012, 0.2, 0.006), OFF.strap, sx * 0.035, 0.04, -0.105, -0.1, 0, sx * 0.18);
+  put(r.chest, geo(THREE.BoxGeometry, 0.065, 0.085, 0.006), OFF.card, 0, -0.09, -0.118, -0.1);
+}
+// tier 0 caller, 1 tech support, 2 team lead
+export function callerDress(tier = 0, glasses = false) {
+  return (r) => {
+    headset(r); lanyard(r);
+    if (glasses || tier === 2) { for (const sx of [-1, 1]) put(r.head, geo(THREE.TorusGeometry, 0.024, 0.004, 6, 14), OFF.glass, sx * 0.034, 0.062, -0.092); put(r.head, geo(THREE.BoxGeometry, 0.02, 0.004, 0.004), OFF.glass, 0, 0.066, -0.092); }
+    const sg = side(r);
+    if (tier === 2) { put(r.handL, geo(THREE.BoxGeometry, 0.02, 0.26, 0.2), OFF.wood, -sg * 0.07, -0.02, -0.03); put(r.handL, geo(THREE.BoxGeometry, 0.006, 0.22, 0.16), OFF.card, -sg * 0.07, -0.02, -0.043); put(r.chest, geo(THREE.BoxGeometry, 0.05, 0.02, 0.006), OFF.gold, 0.06, 0.07, -0.108); }
+    else { put(r.handR, geo(THREE.BoxGeometry, 0.012, 0.13, 0.065), OFF.dark, sg * 0.075, 0, -0.02); put(r.handR, geo(THREE.BoxGeometry, 0.004, 0.115, 0.055), OFF.phone, sg * 0.075, 0, -0.028); }
+    if (tier === 1) put(r.armL, geo(THREE.CylinderGeometry, 0.045, 0.045, 0.03, 12), cmat(0x40c060), 0, 0, 0, 0, 0, Math.PI / 2).position.x = -sg * 0.08; // "IT" armband
+  };
+}
+// Adventurer kit: cape, pauldrons, belt pouch, staff with a glowing orb.
+export function heroDress(color = 0x6a3fb8, orb = 0xffb060) {
+  return (r, m) => {
+    const c = mat(color, { side: THREE.DoubleSide }), sg = side(r);
+    const cape = put(r.chest, geo(THREE.CylinderGeometry, 0.13, 0.26, 0.72, 14, 4, true, -Math.PI / 2 + 0.25, Math.PI - 0.5), c, 0, -0.26, 0.05); cape.rotation.x = 0.12;
+    const own = m.parent.userData; own.torso = cape; if (own.clsColor) c.color.set(own.clsColor);
+    put(r.chest, geo(THREE.TorusGeometry, 0.075, 0.018, 6, 16), OFF.gold, 0, 0.115, 0, Math.PI / 2);
+    for (const b of [r.armL, r.armR]) { const k = b === r.armR ? sg : -sg; put(b, geo(THREE.SphereGeometry, 0.075, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), c, k * 0.02, 0.015, 0).scale.set(1.15, 0.8, 1.1); put(b, geo(THREE.TorusGeometry, 0.07, 0.01, 6, 14), OFF.gold, k * 0.02, 0.015, 0, Math.PI / 2); }
+    put(r.hips, geo(THREE.TorusGeometry, 0.135, 0.016, 6, 18), OFF.wood, 0, 0.06, 0, Math.PI / 2); put(r.hips, geo(THREE.BoxGeometry, 0.07, 0.08, 0.04), OFF.wood, -0.11, 0, -0.08); put(r.hips, geo(THREE.BoxGeometry, 0.03, 0.03, 0.012), OFF.gold, 0, 0.06, -0.14);
+    const st = new THREE.Group(); st.position.set(sg * 0.075, 0, -0.02); st.rotation.z = sg * Math.PI / 2; r.handR.add(st);
+    put(st, geo(THREE.CylinderGeometry, 0.014, 0.018, 1.45, 8), OFF.wood, 0, 0, 0, Math.PI / 2 - 0.25);
+    const top = new THREE.Group(); top.position.set(0, -0.18, -0.7); st.add(top);
+    put(top, geo(THREE.SphereGeometry, 0.055, 14, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(orb).multiplyScalar(2.2) }), 0, 0, 0);
+    for (let i = 0; i < 3; i++) put(top, geo(THREE.TorusGeometry, 0.07, 0.007, 6, 16), OFF.gold, 0, 0, 0, i * 1.05, i * 0.9, 0);
+  };
+}
+// Small props for named NPCs.
+export function npcDress(kind) {
+  return (r) => {
+    const sg = side(r);
+    if (kind === 'linus') { put(r.head, geo(THREE.SphereGeometry, 0.062, 12, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), cmat(0x7a5a30), 0, -0.005, -0.05).scale.set(1.1, 0.75, 0.7); put(r.handL, geo(THREE.BoxGeometry, 0.02, 0.2, 0.3), OFF.dark, -sg * 0.07, -0.02, -0.03); put(r.chest, geo(THREE.BoxGeometry, 0.1, 0.03, 0.006), cmat(0xffffff), 0, 0.06, -0.125); }
+    if (kind === 'elon') { put(r.head, geo(THREE.CylinderGeometry, 0.1, 0.105, 0.05, 16), OFF.dark, 0, 0.165, 0); put(r.head, geo(THREE.BoxGeometry, 0.16, 0.012, 0.1), OFF.dark, 0, 0.145, -0.11); put(r.head, geo(THREE.BoxGeometry, 0.14, 0.03, 0.01), OFF.glass, 0, 0.062, -0.1); }
+    if (kind === 'colonel') { put(r.head, geo(THREE.ConeGeometry, 0.028, 0.07, 8), OFF.card, 0, -0.012, -0.085, Math.PI); for (const sx of [-1, 1]) put(r.neck, geo(THREE.ConeGeometry, 0.03, 0.07, 4), OFF.dark, sx * 0.035, 0.005, -0.065, 0, 0, sx * 1.57).scale.z = 0.5; for (const sx of [-1, 1]) put(r.head, geo(THREE.TorusGeometry, 0.026, 0.005, 6, 14), OFF.dark, sx * 0.036, 0.062, -0.094); put(r.handR, geo(THREE.CylinderGeometry, 0.06, 0.045, 0.11, 14), cmat(0xd5121a), sg * 0.08, 0.06, -0.03); }
+    if (kind === 'analyst') { lanyard(r); put(r.handR, geo(THREE.BoxGeometry, 0.2, 0.05, 0.05), cmat(0xd5121a), sg * 0.1, 0.02, -0.04); put(r.handR, geo(THREE.BoxGeometry, 0.2, 0.012, 0.035), OFF.dark, sg * 0.1, -0.012, -0.04); }
+    if (kind === 'fan') { const h = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff3a7a).multiplyScalar(2) }); for (const sx of [-1, 1]) put(r.head, geo(THREE.SphereGeometry, 0.03, 10, 8), h, sx * 0.024, 0.33, 0); put(r.head, geo(THREE.ConeGeometry, 0.05, 0.07, 4), h, 0, 0.29, 0, Math.PI, Math.PI / 4).scale.z = 0.6; put(r.handR, geo(THREE.BoxGeometry, 0.012, 0.13, 0.065), OFF.dark, sg * 0.075, 0, -0.02); put(r.handR, geo(THREE.BoxGeometry, 0.004, 0.115, 0.055), h, sg * 0.075, 0, -0.028); }
+  };
+}
