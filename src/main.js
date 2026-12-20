@@ -180,9 +180,9 @@ function win(def) {
   const inv = INVITE[def.key];
   const last = STAGES.every((s) => store.done[s.id]);
   const next = STAGES[STAGES.indexOf(def) + 1];
-  const sc = Object.values(stage.coop?.scores || {}).sort((a, b) => b.k - a.k);
-  const board = sc.length ? `<div class="board"><div class="k">Squad scoreboard</div>${sc.map((p, i) => `<div class="row${i ? '' : ' mvp'}"><span>${i ? i + 1 : '👑'} ${esc(p.n)}${i ? '' : ' · MVP'}</span><b>${p.k} kills</b></div>`).join('')}</div>` : '';
   setTimeout(() => {
+    const sc = stage.coop?.scores || [];
+    const board = sc.length ? `<div class="board"><div class="k">Squad scoreboard</div>${sc.map((p, i) => `<div class="row${i ? '' : ' mvp'}"><span>${i ? i + 1 : '👑'} ${esc(p.n)}${i ? '' : ' · MVP'}</span><b>${p.k} kills</b></div>`).join('')}</div>` : '';
     endStage();
     show(`<div class="reveal"><div class="scroll"><div class="k">${def.title} cleared · intel unlocked</div>
       <h2>${esc(inv.title)}</h2>${inv.lines.map((l) => `<div class="line">${esc(l)}</div>`).join('')}${board}
@@ -210,6 +210,7 @@ function invitation() {
   $('#back').onclick = hub;
   if ($('#cal')) $('#cal').onclick = () => {
     const desc = STAGES.filter((s) => done[s.id] && s.key !== 'dates').map((s) => `${INVITE[s.key].title}: ${INVITE[s.key].lines.join('; ')}`).join('\\n\\n').replace(/,/g, '\\,');
+    const fold = (l) => l.match(/.{1,70}/gu).join('\r\n ');
     const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//bryanbig//EN', 'BEGIN:VEVENT', 'UID:bryans-big-bucks@bryanbig', `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, '')}`,
       `DTSTART;VALUE=DATE:${INVITE.when.start}`, `DTEND;VALUE=DATE:${INVITE.when.end}`, `SUMMARY:${INVITE.buck}'s BIG Bucks`, ...(done.d4 ? [`LOCATION:${INVITE.map.replace(/,/g, '\\,')}`] : []), `DESCRIPTION:${desc}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = 'bryans-big-bucks.ics'; a.click();

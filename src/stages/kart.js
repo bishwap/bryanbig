@@ -559,7 +559,7 @@ export function createKart(ctx) {
       placed = aiAhead + 1 + finished.size;
       net.emit('kfin', { n: ctx.name, p: placed });
       if (aiAhead <= RIVALS.length - NEED) {
-        done = true; ui.banner(`🏁 P${placed} — YOU REACHED THE TIP<small>${me.cup >= 70 ? 'Tofu delivered without spilling a drop.' : 'Eurobeat intensifies.'}</small>`, 1400); finale = { t: 0 }; sfx.win();
+        done = true; ui.toast(`🏁 <b>P${placed}</b> · you reached the tip`); finale = { t: 0 }; sfx.win();
       } else {
         ui.banner(`🏁 P${placed}<small>Beat at least ${NEED} rivals to unlock the itinerary. Go again!</small>`, 4000);
         $('go').textContent = 'RACE AGAIN ▶'; $('go').style.display = ''; $('carpick').style.display = '';

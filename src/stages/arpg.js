@@ -186,6 +186,7 @@ function createArpg(ctx, cfg) {
       }
     },
     hostTick,
+    adopt: (e) => { const kd = cfg.kinds[e.k]; e.cd = rand(0.3, 1); e.aoeT = 3; e.stT = 0; e.aggro ??= e.hp < e.mhp || kd.boss ? 1 : 0; if (kd.aoe) e.sum = e.hp < e.mhp * 0.33 ? 2 : e.hp < e.mhp * 0.66 ? 1 : 0; },
   });
   const sh = () => coop.shared;
   const api = {
@@ -226,7 +227,6 @@ function createArpg(ctx, cfg) {
     });
   });
   coop.on('pfx', (m) => {
-    if (m.k === 'rage') { ui.banner(m.n === 2 ? `${m.t.split(',')[0].toUpperCase()} IS ENRAGED<small>Faster, angrier, more red zones. Finish it!</small>` : 'PHASE 2<small>Reinforcements incoming. Keep moving.</small>', 2200); sfx.boom(); fx.ring(m.a[0], m.a[1], 12, 0xff3030, 0.6); return; }
     if (m.k === 'mend') { fx.text(m.t, m.a[0], 3, m.a[1], '#8aff8a', 0.4); fx.ring(m.a[0], m.a[1], 6, 0x55ff88); return; }
     if (m.k === 'zone') { zones.push({ x: m.a[0], z: m.a[1], r: m.r, t: m.t, c: m.c, heal: m.amt, mine: m.f === net.id, dmg: m.d, tick: 0 }); return; }
     if (m.f === net.id) return;
@@ -284,7 +284,7 @@ function createArpg(ctx, cfg) {
           // later phases also ring the boss with zones, so standing next to it stops being safe
           if (stage) { const n = stage === 2 ? 7 : 5, o = Math.random() * 6.28; for (let i = 0; i < n; i++) coop.emit('aoe', { x: e.x + Math.sin(o + (i / n) * 6.28) * 7, z: e.z + Math.cos(o + (i / n) * 6.28) * 7, r: kd.aoe.r * 0.8, delay: kd.aoe.delay + 0.3, d: kd.aoe.d }); }
         }
-        if (stage > (e.sum || 0)) { e.sum = stage; api.pack(kd.summon, 4, e.x, e.z, 6); for (const a of coop.ents.values()) a.aggro = a.aggro || 1; coop.emit('pfx', { k: 'rage', n: stage, a: [e.x, e.z], t: kd.name }); }
+        if (stage > (e.sum || 0)) { e.sum = stage; api.pack(kd.summon, 4, e.x, e.z, 6); for (const a of coop.ents.values()) a.aggro = a.aggro || 1; s.rg = [e.id, stage, Math.round(e.x), Math.round(e.z), kd.name]; }
       }
     }
   }
@@ -377,8 +377,17 @@ function createArpg(ctx, cfg) {
     me.cds[i] = a.cd * up.cd; me.cast = 0.25;
   }
 
+  let rageSeen = '';
   function update(dt) {
     const s = sh();
+    // boss phases live in shared state, so a client that missed a packet still gets the banner
+    if (s.rg && rageSeen !== s.rg[0] + ':' + s.rg[1]) {
+      rageSeen = s.rg[0] + ':' + s.rg[1];
+      if (coop.ents.has(s.rg[0])) {
+        ui.banner(s.rg[1] === 2 ? `${s.rg[4].split(',')[0].toUpperCase()} IS ENRAGED<small>Faster, angrier, more red zones. Finish it!</small>` : 'PHASE 2<small>Reinforcements incoming. Keep moving.</small>', 2200);
+        sfx.boom(); fx.ring(s.rg[2], s.rg[3], 12, 0xff3030, 0.6);
+      }
+    }
     const phase = cfg.phases[s.ph];
     if (!iso && input.locked) {
       const l = input.takeLook(), sens = isTouch ? 0.003 : 0.0025;

@@ -6,7 +6,7 @@ export class Coop {
   constructor(ctx, stageId, scene, o) {
     this.net = ctx.net; this.stage = stageId; this.scene = scene; this.o = o;
     this.ents = new Map(); this.avatars = new Map(); this.shared = { ph: 0, k: 0 };
-    this.scores = {}; this.nextId = 1; this.joinT = performance.now(); this.joinClock = Date.now(); this.snapT = 0;
+    this.nextId = 1; this.joinT = performance.now(); this.joinClock = Date.now(); this.snapT = 0;
     this.me = { x: 0, y: 0, z: 0, r: 0, hp: 100 };
     this.offs = [];
     this.net.hostHandler = (m) => { if (m.s === this.stage) this._applySnap(m); };
@@ -18,12 +18,13 @@ export class Coop {
       e.hp -= m.d; e.aggro = m.f;
       if (e.hp <= 0) {
         if (!this.o.noCredit?.(e)) this.shared.k++;
+        // host-owned scores travel in the snapshot, so every client shows the same board
+        const sc = ((this.shared.sc ||= {})[m.f] ||= [m.n || '?', 0]); sc[1]++; if (m.n) sc[0] = m.n;
         this.emit('die', { id: e.id, k: e.k, st: e.st, x: e.x, z: e.z, by: m.f, n: m.n, rv: m.rv, el: this.o.elite?.(e) ? 1 : 0 });
       }
     });
     this.on('die', (m) => {
       const e = this.ents.get(m.id);
-      if (m.by) { const sc = (this.scores[m.by] ||= { n: m.n || '?', k: 0 }); sc.k++; if (m.n) sc.n = m.n; }
       if (e) this.ents.delete(m.id);
       const obj = e?.obj; if (obj) { this.scene.remove(obj); obj.userData.dispose?.(); }
       this.o.onDie?.(m);
@@ -44,6 +45,7 @@ export class Coop {
     }
     return best;
   }
+  get scores() { return Object.values(this.shared.sc || {}).map(([n, k]) => ({ n, k })).sort((a, b) => b.k - a.k); }
   get isHost() { return this.ready && this.hostId === this.net.id; }
 
   // All players in the stage, including me.
@@ -84,6 +86,7 @@ export class Coop {
       seen.add(id);
       let e = this.ents.get(id);
       if (!e) { e = { id, k, x, z, r, hp, mhp, st }; this.ents.set(id, e); }
+      if (!Number.isFinite(x) || !Number.isFinite(z)) continue;
       e.tx = x; e.tz = z; e.tr = r; e.hp = hp; e.mhp = mhp; e.st = st;
       if (id >= this.nextId) this.nextId = id + 1;
     }
@@ -94,8 +97,18 @@ export class Coop {
     const net = this.net, now = performance.now();
     net.state = { ...net.state, st: this.stage, j: this.joinClock, p: [r2(this.me.x), r2(this.me.y), r2(this.me.z)], r: r2(this.me.r), hp: this.me.hp, ...extraState };
 
-    if (this.isHost) {
+    const host = this.isHost;
+    if (host && !this.wasHost) {
+      // took over from another host: snapshots carry no AI state, so rebuild it before simulating
+      for (const e of this.ents.values()) {
+        if (Number.isFinite(e.tx)) { e.x = e.tx; e.z = e.tz; e.r = e.tr; }
+        this.o.adopt?.(e);
+      }
+    }
+    this.wasHost = host;
+    if (host) {
       this.o.hostTick?.(dt);
+      for (const e of this.ents.values()) if (!Number.isFinite(e.x) || !Number.isFinite(e.z)) { e.x = Number.isFinite(e.tx) ? e.tx : 0; e.z = Number.isFinite(e.tz) ? e.tz : 0; }
       if (now - this.snapT > 110) {
         this.snapT = now;
         const e = [];

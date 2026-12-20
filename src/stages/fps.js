@@ -239,6 +239,7 @@ export function createFps(ctx) {
       sfx.kill(); me.kills++; pay(m.k === 'boss' ? 1500 : (TYPES[m.st] || TYPES[0]).pay, 'kill'); }
     },
     hostTick,
+    adopt: (e) => { e.cd = rand(1, 2.5); e.flank ??= e.id % 2 ? 1 : -1; e.raid ??= 0; e.wind = 0; e.stuck = 0; },
   });
   const sh = () => coop.shared;
 
@@ -333,6 +334,15 @@ export function createFps(ctx) {
     }
     return true;
   }
+  // compass to the nearest straggler, so the last maid is never a hunt
+  const hunt = () => {
+    if (coop.ents.size > 3) return '';
+    let b = null, bd = 1e9;
+    for (const e of coop.ents.values()) { const d = Math.hypot(e.x - me.x, e.z - me.z); if (d < bd) { bd = d; b = e; } }
+    if (!b) return '';
+    const rel = Math.atan2(b.x - me.x, b.z - me.z) - Math.atan2(-Math.sin(me.yaw), -Math.cos(me.yaw));
+    return ` <span style="display:inline-block;color:#ff4a8a;transform:rotate(${(-rel).toFixed(2)}rad)">⬆</span> ${Math.round(bd)}m`;
+  };
   function hostTick(dt) {
     const s = sh();
     if (s.ph < ROUNDS) {
@@ -521,7 +531,7 @@ export function createFps(ctx) {
     $('obj').innerHTML = !coop.ready ? 'Syncing with squad…'
       : s.ph >= ROUNDS ? 'Counter-Stags win'
         : buying ? `BUY TIME — Round ${s.ph + 1}/${ROUNDS} in 0:${String(Math.max(0, Math.ceil(s.bt || 0))).padStart(2, '0')}<small>${isTouch ? 'Tap $' : 'Press B'} to buy weapons and armor · ${readySet.has(net.id) ? 'READY ✔ waiting for squad' : isTouch ? '<b id="rdy" style="pointer-events:auto;color:#7dff9a;padding:6px 10px;border:1px solid #7dff9a;border-radius:6px;display:inline-block;margin-top:4px">TAP WHEN READY ▶</b>' : '<b style="color:#7dff9a">ENTER</b> when ready'}</small>`
-          : `Round ${s.ph + 1}/${ROUNDS} — Maids left: ${left}<small>🥤 Slurpee machine <b style="color:${mh > 60 ? '#7fe8ff' : mh > 30 ? '#ffd54a' : '#f66'}">${mh}%</b> · ${1 + coop.avatars.size} defender${coop.avatars.size ? 's' : ''}</small>`;
+          : `Round ${s.ph + 1}/${ROUNDS} — Maids left: ${left}${hunt()}<small>🥤 Slurpee machine <b style="color:${mh > 60 ? '#7fe8ff' : mh > 30 ? '#ffd54a' : '#f66'}">${mh}%</b> · ${1 + coop.avatars.size} defender${coop.avatars.size ? 's' : ''}</small>`;
     $('hp').textContent = Math.ceil(me.hp);
     $('ammo').textContent = me.reload > 0 ? '--' : me.ammo;
     $('money').textContent = '$' + me.money; $('arm').textContent = Math.ceil(me.armor); $('nades').textContent = me.nades; $('gname').textContent = GUNS[me.gun].name;
