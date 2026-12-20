@@ -368,14 +368,24 @@ export function createKart(ctx) {
     add(hg, face, 0, 0, 0, 0.92, 1.12, 0.95);
     add(new THREE.SphereGeometry(1.0, 40, 24, 0, 6.3, 0, 1.25), dark, 0, 0.2, -0.08, 0.97, 1.05, 1.0);
     for (const sx of [-1, 1]) add(new THREE.SphereGeometry(0.2, 16, 12), skin, sx * 0.92, 0, 0, 0.5, 1, 0.8);
-    const hat = add(new THREE.ConeGeometry(0.42, 1.0, 24), new THREE.MeshStandardMaterial({ color: 0xff2a8a, emissive: 0xff2a8a, emissiveIntensity: 0.6 }), 0.2, 1.5, 0); hat.rotation.z = -0.2;
-    add(new THREE.SphereGeometry(0.12, 12, 10), new THREE.MeshStandardMaterial({ color: 0xffe14a, emissive: 0xffe14a, emissiveIntensity: 1.5 }), 0.3, 2.02, 0);
-    const horn = new THREE.MeshStandardMaterial({ color: 0xc8a070, roughness: 0.6, emissive: 0x4a3018, emissiveIntensity: 0.5 });
-    for (const sx of [-1, 1]) {
-      const c = new THREE.CatmullRomCurve3([new THREE.Vector3(sx * 0.5, 0.9, 0), new THREE.Vector3(sx * 0.9, 1.5, 0), new THREE.Vector3(sx * 1.3, 1.8, 0.1), new THREE.Vector3(sx * 1.2, 2.4, 0.1)]);
-      g.add(new THREE.Mesh(new THREE.TubeGeometry(c, 16, 0.07, 8), horn));
-      for (const [t, dx, dy] of [[0.45, 0.45, 0.35], [0.75, 0.4, 0.2]]) { const p = c.getPoint(t), c2 = new THREE.CatmullRomCurve3([p, new THREE.Vector3(p.x + sx * dx, p.y + dy, p.z)]); g.add(new THREE.Mesh(new THREE.TubeGeometry(c2, 4, 0.05, 6), horn)); }
+    // godlike: halo, sunburst rays, golden laurel crown, parting clouds
+    const gold = new THREE.MeshStandardMaterial({ color: 0xffd76a, metalness: 0.9, roughness: 0.25, emissive: 0xffb62a, emissiveIntensity: 0.9 });
+    const glow = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    const halo = add(new THREE.TorusGeometry(1.75, 0.07, 12, 64), new THREE.MeshBasicMaterial({ color: 0xfff3b0, fog: false }), 0, 0.25, -0.75);
+    add(new THREE.RingGeometry(1.2, 1.75, 64), glow(0xffe9a0, 0.12), 0, 0.25, -0.76);
+    const rays = new THREE.Group(); rays.position.set(0, 0.25, -0.9); g.add(rays);
+    for (let i = 0; i < 28; i++) {
+      const len = i % 2 ? 3.2 : 5.2, r = new THREE.Mesh(new THREE.CylinderGeometry(i % 2 ? 0.2 : 0.5, 0.02, len, 3, 1, true), glow(i % 2 ? 0xfff6d0 : 0xffc04a, i % 2 ? 0.1 : 0.16)); r.scale.z = 0.05;
+      r.geometry.translate(0, 1.7 + len / 2, 0); r.rotation.z = (i / 28) * Math.PI * 2; rays.add(r);
     }
+    g.userData.rays = rays; g.userData.halo = halo;
+    const leaf = new THREE.SphereGeometry(0.14, 10, 8);
+    for (const sx of [-1, 1]) for (let i = 0; i < 9; i++) {
+      const a = 0.35 + i * 0.3, m = add(leaf, gold, sx * Math.sin(a) * 0.98, 0.62 + i * 0.035, Math.cos(a) * 0.98, 0.55, 1.5, 0.3);
+      m.rotation.set(0.15, sx * a, -sx * (1.0 - i * 0.04));
+    }
+    const cl = new THREE.MeshStandardMaterial({ color: 0xcfc6d8, roughness: 1, emissive: 0xffd9a8, emissiveIntensity: 0.12 }), puff = new THREE.SphereGeometry(1, 14, 10);
+    for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2, r = 1.25 + (i % 3) * 0.18, s = 0.42 + ((i * 7) % 5) * 0.07; add(puff, cl, Math.sin(a) * r, -1.5 - (i % 2) * 0.12, Math.cos(a) * r * 0.9, s * 1.3, s * 0.75, s); }
     return g;
   }
   function runFinale(dt) {
@@ -391,9 +401,9 @@ export function createKart(ctx) {
     if (f.t > 2.4) $('fin').classList.add('on');
     if (f.t > 8 && !f.won) { f.won = true; if (alive) ctx.win(); }
     const k = 1 - Math.pow(1 - Math.min(1, f.t / 2.6), 3), y = f.top - 34 + k * 55 + Math.sin(f.t * 2) * 0.8;
-    bryan.position.set(f.bx, y, f.bz); bryan.rotation.z = Math.sin(f.t * 1.7) * 0.07;
+    bryan.position.set(f.bx, y, f.bz); bryan.rotation.z = Math.sin(f.t * 0.8) * 0.025; bryan.userData.rays.rotation.z = f.t * 0.12; bryan.userData.rays.scale.setScalar(1 + Math.sin(f.t * 2.2) * 0.05);
 
-    if (Math.random() < dt * 14) fx.burst(rand(-30, 30), f.top + rand(5, 40), rand(-30, 10), [0xffe14a, 0xff2a8a, 0x4ab8ff, 0x7dff9a][Math.floor(rand(0, 4))], 14, 14, 0.5);
+    if (Math.random() < dt * 14) fx.burst(rand(-30, 30), f.top + rand(5, 40), rand(-30, 10), [0xffe14a, 0xfff6d0, 0xffb62a, 0xffffff][Math.floor(rand(0, 4))], 14, 14, 0.5);
     const cp = new THREE.Vector3(Math.sin(f.t * 0.3) * 8, f.top + 17, 60);
     f.cam = f.cam || camera.position.clone(); f.cam.lerp(cp, clamp(2.5 * dt, 0, 1)); camera.position.copy(f.cam); camera.lookAt(0, f.top + 24, f.bz); camera.fov = 62; camera.updateProjectionMatrix();
   }
