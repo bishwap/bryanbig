@@ -226,6 +226,7 @@ function createArpg(ctx, cfg) {
     });
   });
   coop.on('pfx', (m) => {
+    if (m.k === 'rage') { ui.banner(m.n === 2 ? `${m.t.split(',')[0].toUpperCase()} IS ENRAGED<small>Faster, angrier, more red zones. Finish it!</small>` : 'PHASE 2<small>Reinforcements incoming. Keep moving.</small>', 2200); sfx.boom(); fx.ring(m.a[0], m.a[1], 12, 0xff3030, 0.6); return; }
     if (m.k === 'mend') { fx.text(m.t, m.a[0], 3, m.a[1], '#8aff8a', 0.4); fx.ring(m.a[0], m.a[1], 6, 0x55ff88); return; }
     if (m.k === 'zone') { zones.push({ x: m.a[0], z: m.a[1], r: m.r, t: m.t, c: m.c, heal: m.amt, mine: m.f === net.id, dmg: m.d, tick: 0 }); return; }
     if (m.f === net.id) return;
@@ -261,7 +262,7 @@ function createArpg(ctx, cfg) {
       if (!e.aggro) continue;
       const dx = t.x - e.x, dz = t.z - e.z, d = t.d || 0.01;
       e.r = Math.atan2(dx, dz);
-      if (d > kd.range) { e.x += (dx / d) * kd.speed * dt; e.z += (dz / d) * kd.speed * dt; e.moving = true; }
+      if (d > kd.range) { const v = kd.speed * (e.sum === 2 ? 1.35 : 1); e.x += (dx / d) * v * dt; e.z += (dz / d) * v * dt; e.moving = true; }
       e.cd -= dt;
       if (d <= kd.range + 0.4 && e.cd <= 0) { e.cd = kd.rate; e.st = 1; e.stT = 0.25; coop.emit('dmg', { to: t.id, d: Math.round(kd.dmg * (isElite(e) ? 1.6 : 1)) }); }
       for (const o of list) {
@@ -275,13 +276,15 @@ function createArpg(ctx, cfg) {
         if (e.mT <= 0) { e.mT = kd.mend.every; let n = 0; for (const o of list) if (o !== e && o.hp < o.mhp && Math.hypot(o.x - e.x, o.z - e.z) < kd.mend.r) { o.hp = Math.min(o.mhp, o.hp + kd.mend.amt); n++; } if (n) coop.emit('pfx', { k: 'mend', a: [e.x, e.z], t: kd.mend.say }); }
       }
       if (kd.aoe) {
+        const stage = e.hp < e.mhp * 0.33 ? 2 : e.hp < e.mhp * 0.66 ? 1 : 0;
         e.aoeT -= dt;
         if (e.aoeT <= 0) {
-          e.aoeT = kd.aoe.every;
+          e.aoeT = kd.aoe.every * (stage === 2 ? 0.6 : stage === 1 ? 0.8 : 1);
           for (const p of coop.players()) if (p.hp > 0) coop.emit('aoe', { x: p.x, z: p.z, r: kd.aoe.r, delay: kd.aoe.delay, d: kd.aoe.d });
+          // later phases also ring the boss with zones, so standing next to it stops being safe
+          if (stage) { const n = stage === 2 ? 7 : 5, o = Math.random() * 6.28; for (let i = 0; i < n; i++) coop.emit('aoe', { x: e.x + Math.sin(o + (i / n) * 6.28) * 7, z: e.z + Math.cos(o + (i / n) * 6.28) * 7, r: kd.aoe.r * 0.8, delay: kd.aoe.delay + 0.3, d: kd.aoe.d }); }
         }
-        const stage = e.hp < e.mhp * 0.33 ? 2 : e.hp < e.mhp * 0.66 ? 1 : 0;
-        if (stage > (e.sum || 0)) { e.sum = stage; api.pack(kd.summon, 4, e.x, e.z, 6); for (const a of coop.ents.values()) a.aggro = a.aggro || 1; }
+        if (stage > (e.sum || 0)) { e.sum = stage; api.pack(kd.summon, 4, e.x, e.z, 6); for (const a of coop.ents.values()) a.aggro = a.aggro || 1; coop.emit('pfx', { k: 'rage', n: stage, a: [e.x, e.z], t: kd.name }); }
       }
     }
   }
@@ -742,7 +745,8 @@ export function createWow(ctx) {
       terra: { name: 'Tech Support Agent', hp: 90, speed: 3.4, dmg: 9, range: 1.9, rate: 1.4, aggro: 13, color: 0x7fb4ff, make: () => caller(1), radius: 0.6, rag: { shirt: 0x1f5fae, pants: 0x1c2030 }, lines: CALLS },
       tso: { name: '“Steve from Microsoft” <Team Lead>', hp: 520, speed: 3.6, dmg: 13, range: 2.6, rate: 1.3, aggro: 18, color: 0xb01818, named: true, height: 2.2, scale: 1.7, make: () => caller(2), radius: 1.1, rag: { shirt: 0x8c1414, pants: 0x101018 }, lines: { idle: ['I am the supervisor, sir', 'This call is being recorded for training', 'Sir, I am Steve. From Microsoft.', 'Kindly do the needful or I will escalate', 'Your refund is processing, give me remote access'], die: ['I will be escalating this!', 'My name was never Steve...'] } },
       fan: { name: 'Bryan Admirer', hp: 70, speed: 4.3, dmg: 5, range: 1.6, rate: 1.1, aggro: 22, color: 0xff5a9a, make: fan, extra: 1, radius: 0.55, rag: { shirt: 0xff8ab8, pants: 0x2a2a3a, skin: 0xf0c8a8, hair: 0x5a3a40 }, lines: FANS },
-      kraken: { name: 'Tapi-Oka, Guardian of the Gate', hp: 1500, speed: 2.3, dmg: 14, range: 3.6, rate: 1.6, aggro: 32, color: 0xe8c9a0, boss: true, height: 5.6, make: kraken, radius: 1.8, aoe: { every: 4.5, r: 4.2, delay: 1.6, d: 28 }, summon: 'slime' },
+      sophia: { name: 'Sophia <The Old Flame>', hp: 700, speed: 4.1, dmg: 11, range: 2.1, rate: 1.2, aggro: 26, color: 0xff3a7a, named: true, height: 2.5, scale: 1.45, make: fan, extra: 1, radius: 0.9, rag: { shirt: 0xd8143c, pants: 0x1a1a24, skin: 0xf0c8a8, hair: 0x2a1418 }, lines: { idle: ['Bryan, call me.', 'You never returned my Tupperware!', 'We could have had it all, Bryan', 'I saw your Hinge profile.', 'Who are these boys? Where is BRYAN?', 'I still have your hoodie', 'Is this bucks party for HER?', 'I unblocked you. You are welcome.'], die: ['Tell Bryan... I kept the hoodie', 'He was never that big anyway', 'I am texting him right now', 'Fine. I hope you are happy together.'] } },
+      kraken: { name: 'Tapi-Oka, Guardian of the Gate', hp: 2400, speed: 2.3, dmg: 14, range: 3.6, rate: 1.6, aggro: 32, color: 0xe8c9a0, boss: true, height: 5.6, make: kraken, radius: 1.8, aoe: { every: 4.5, r: 4.2, delay: 1.6, d: 28 }, summon: 'slime' },
     },
     abilities: [
       { icon: '🧋', name: 'Boba Bolt', type: 'bolt', dmg: 19, cd: 0.42, range: 19, color: 0x9a5a2a, mana: 0 },
@@ -761,7 +765,7 @@ export function createWow(ctx) {
       { text: (a) => `Tech Support Agents: ${Math.min(8, a.kills)}/8 · ${a.count('tso') ? 'Defeat Steve from Microsoft' : '✓ Steve from Microsoft'}`, at: (a) => (a.kills >= 8 ? [0, -146] : [0, -112]), banner: 'MOUNT UNLOCKED: CYBERTRUCK<small>Press M to ride. Clear the pass and defeat Steve from Microsoft.</small>',
         enter: (a) => { a.pack('terra', 10, 0, -112, 15); a.pack('fan', 4, 0, -96, 9); a.spawn('tso', 0, -146); a.sh.ts = 1; },
         done: (a) => a.sh.ts && a.kills >= 8 && a.count('tso') === 0 },
-      { text: () => '❗ Pass the Great Wall and clear customs with the Colonel', at: [4, -170], banner: 'THE GREAT WALL IS OPEN<small>New spell: Drop Tip. China is just ahead.</small>', enter: (a) => a.pack('fan', 6, 0, -186, 10), talk: { npc: 2, say: 'Anything to declare? Eleven herbs? Spices? Good. One problem: the Gate of China is guarded by <i>Tapi-Oka</i>. Tanks in front, healers behind, and <i>don\'t stand in the boba</i>.' } },
+      { text: () => '❗ Pass the Great Wall and clear customs with the Colonel', at: [4, -170], banner: 'THE GREAT WALL IS OPEN<small>New spell: Drop Tip. China is just ahead.</small>', enter: (a) => { a.pack('fan', 6, 0, -186, 10); a.spawn('sophia', 0, -192); }, talk: { npc: 2, say: 'Anything to declare? Eleven herbs? Spices? Good. One problem: the Gate of China is guarded by <i>Tapi-Oka</i>. Tanks in front, healers behind, and <i>don\'t stand in the boba</i>.' } },
       { text: () => '☠️ Defeat Tapi-Oka, Guardian of the Gate', at: [0, -215], banner: 'RAID BOSS<small>Tapi-Oka guards the Gate of China. Don\'t stand in the boba.</small>',
         enter: (a) => { a.spawn('kraken', 0, -218); a.sh.bs = 1; },
         done: (a) => a.sh.bs && a.count('kraken') === 0 },
@@ -927,7 +931,7 @@ export function createDiablo(ctx) {
       chef: { name: 'Gordon, Head of Catering', hp: 620, speed: 3.2, dmg: 13, range: 2.4, rate: 1.4, aggro: 20, color: 0xf4f4f4, named: true, height: 3, make: zombieChef, radius: 1.1 },
       manager: { name: 'Middle Manager', hp: 130, speed: 2.6, dmg: 9, range: 1.8, rate: 1.5, aggro: 15, color: 0x30343c, make: manager, radius: 0.7, mend: { every: 4, r: 7, amt: 25, say: '"Let\'s circle back"' } },
       hr: { name: 'HR Ghoul', hp: 70, speed: 3.8, dmg: 11, range: 1.7, rate: 1.2, aggro: 16, color: 0x7a3fb8, make: hrGhoul },
-      boss: { name: 'The Undead VP of Ratings', hp: 2000, speed: 2.7, dmg: 16, range: 4, rate: 1.5, aggro: 34, color: 0x14161c, boss: true, scale: 2.6, height: 2.4, make: undeadVP, radius: 1.6, aoe: { every: 4, r: 4.4, delay: 1.5, d: 30 }, summon: 'droid' },
+      boss: { name: 'The Undead VP of Ratings', hp: 3600, speed: 2.7, dmg: 16, range: 4, rate: 1.5, aggro: 34, color: 0x14161c, boss: true, scale: 2.6, height: 2.4, make: undeadVP, radius: 1.6, aoe: { every: 4, r: 4.4, delay: 1.5, d: 30 }, summon: 'droid' },
     },
     abilities: [
       { icon: '📎', name: 'Stapler Shot', type: 'bolt', dmg: 21, cd: 0.4, range: 15, color: 0xd5121a },

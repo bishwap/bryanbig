@@ -235,7 +235,8 @@ export function createFps(ctx) {
     onDie(m) {
       fx.burst(m.x, 1.2, m.z, 0xff7ab8, 18, 5); fx.text(pick(LINES.die), m.x, 2.2, m.z, '#ff9ad0', 0.5);
       ui.toast(`<b>${m.n || '?'}</b> ︻╦╤─ ${m.k === 'boss' ? 'Head Maid' : (TYPES[m.st] || TYPES[0]).tag.toLowerCase()}`);
-      if (m.by === net.id) { sfx.kill(); me.kills++; pay(m.k === 'boss' ? 1500 : (TYPES[m.st] || TYPES[0]).pay, 'kill'); }
+      if (m.by === net.id) { const now = performance.now(); me.streak = now - (me.streakT || 0) < 4500 ? (me.streak || 1) + 1 : 1; me.streakT = now; if (me.streak >= 2) { const c = ['DOUBLE KILL', 'TRIPLE KILL', 'ULTRA KILL', 'RAMPAGE', 'BIG BRYAN ENERGY'][Math.min(4, me.streak - 2)]; ui.toast(`<b style="color:#ffe14a">${c}</b> · +$${me.streak * 100}`); pay(me.streak * 100, c.toLowerCase()); if (me.streak >= 3) sfx.go?.(); }
+      sfx.kill(); me.kills++; pay(m.k === 'boss' ? 1500 : (TYPES[m.st] || TYPES[0]).pay, 'kill'); }
     },
     hostTick,
   });

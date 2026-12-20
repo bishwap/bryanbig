@@ -58,7 +58,7 @@ export class Net {
     const now = performance.now();
     for (const [id, p] of this.peers) if (now - p.t > 4000) this.peers.delete(id);
     if (!this.connected) return;
-    this.client.publish(`${this.base}/s/${this.id}`, JSON.stringify({ f: this.id, ...this.state }));
+    this.client.publish(`${this.base}/s/${this.id}`, JSON.stringify({ f: this.id, ...this.state, bg: document.hidden ? 1 : 0 }));
   }
 
   _dispatch(m) {

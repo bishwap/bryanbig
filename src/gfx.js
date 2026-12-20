@@ -33,7 +33,7 @@ export class Gfx {
   constructor(renderer) {
     this.r = renderer;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.baseRatio = Math.min(devicePixelRatio, isTouch ? 1.5 : 2);
     this.level = Q === 'low' ? 2 : isTouch ? 1 : 0;

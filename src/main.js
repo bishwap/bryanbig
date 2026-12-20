@@ -180,10 +180,12 @@ function win(def) {
   const inv = INVITE[def.key];
   const last = STAGES.every((s) => store.done[s.id]);
   const next = STAGES[STAGES.indexOf(def) + 1];
+  const sc = Object.values(stage.coop?.scores || {}).sort((a, b) => b.k - a.k);
+  const board = sc.length ? `<div class="board"><div class="k">Squad scoreboard</div>${sc.map((p, i) => `<div class="row${i ? '' : ' mvp'}"><span>${i ? i + 1 : '👑'} ${esc(p.n)}${i ? '' : ' · MVP'}</span><b>${p.k} kills</b></div>`).join('')}</div>` : '';
   setTimeout(() => {
     endStage();
     show(`<div class="reveal"><div class="scroll"><div class="k">${def.title} cleared · intel unlocked</div>
-      <h2>${esc(inv.title)}</h2>${inv.lines.map((l) => `<div class="line">${esc(l)}</div>`).join('')}
+      <h2>${esc(inv.title)}</h2>${inv.lines.map((l) => `<div class="line">${esc(l)}</div>`).join('')}${board}
       ${next ? `<div class="k" style="margin-top:14px">Next: ${next.n} · ${next.title}</div>` : ''}
       <button class="btn" id="cont">${next ? 'CONTINUE ▶' : 'OPEN THE FULL INVITATION'}</button>
       ${next ? '<div><button class="quit" id="tolobby" style="position:static;margin-top:10px">Back to lobby</button></div>' : ''}</div></div>`);
@@ -203,8 +205,15 @@ function invitation() {
     return `<h3>${esc(inv.title)}</h3>` + (done[s.id] ? inv.lines.map((l) => `<div class="line">${esc(l)}</div>`).join('') : `<div class="line">🔒 Beat ${s.title} to unlock</div>`);
   }).join('');
   show(`<div class="reveal"><div class="scroll final"><div class="k">Official summons</div><h2>${esc(INVITE.buck).toUpperCase()}'S BUCKS</h2>${parts}
+    <div class="acts">${done.fps ? '<button class="btn small" id="cal">📅 Add to calendar</button>' : ''}${done.d4 ? `<a class="btn small" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(INVITE.map)}">📍 Open in Maps</a>` : ''}</div>
     <div style="text-align:center"><button class="btn" id="back">BACK TO LOBBY</button></div></div></div>`);
   $('#back').onclick = hub;
+  if ($('#cal')) $('#cal').onclick = () => {
+    const desc = STAGES.filter((s) => done[s.id] && s.key !== 'dates').map((s) => `${INVITE[s.key].title}: ${INVITE[s.key].lines.join('; ')}`).join('\\n\\n').replace(/,/g, '\\,');
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//bryanbig//EN', 'BEGIN:VEVENT', 'UID:bryans-big-bucks@bryanbig', `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, '')}`,
+      `DTSTART;VALUE=DATE:${INVITE.when.start}`, `DTEND;VALUE=DATE:${INVITE.when.end}`, `SUMMARY:${INVITE.buck}'s BIG Bucks`, ...(done.d4 ? [`LOCATION:${INVITE.map.replace(/,/g, '\\,')}`] : []), `DESCRIPTION:${desc}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = 'bryans-big-bucks.ics'; a.click();
+  };
 }
 
 // ---------- Main loop ----------

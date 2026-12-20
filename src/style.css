@@ -217,3 +217,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 .rpg .ups{position:absolute;left:calc(10px + env(safe-area-inset-left));top:calc(118px + env(safe-area-inset-top));font-size:15px;letter-spacing:1px;max-width:180px;text-shadow:0 1px 2px #000}
 @media (max-width:600px){.rpg .upick button{grid-template-columns:1fr;text-align:center}.rpg .upick button span{grid-row:auto}.rpg .upick button small{font-size:10px}}
 .touchdev .rpg .upick{bottom:auto;top:calc(64px + env(safe-area-inset-top));width:min(440px,94vw)}.touchdev .rpg .upick button{grid-template-columns:1fr;text-align:center;padding:5px 4px}.touchdev .rpg .upick button span{grid-row:auto;font-size:18px}.touchdev .rpg .upick button small{font-size:10px}
+
+.board{margin:14px auto 0;max-width:340px;border-top:2px dashed #8a5a1e;padding-top:10px}
+.board .row{display:flex;justify-content:space-between;font-size:15px;padding:2px 0}
+.board .row.mvp{font-weight:800;color:#a01818}
+.acts{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+.acts a.btn{text-decoration:none;display:inline-block}

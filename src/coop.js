@@ -6,7 +6,7 @@ export class Coop {
   constructor(ctx, stageId, scene, o) {
     this.net = ctx.net; this.stage = stageId; this.scene = scene; this.o = o;
     this.ents = new Map(); this.avatars = new Map(); this.shared = { ph: 0, k: 0 };
-    this.nextId = 1; this.joinT = performance.now(); this.joinClock = Date.now(); this.snapT = 0;
+    this.scores = {}; this.nextId = 1; this.joinT = performance.now(); this.joinClock = Date.now(); this.snapT = 0;
     this.me = { x: 0, y: 0, z: 0, r: 0, hp: 100 };
     this.offs = [];
     this.net.hostHandler = (m) => { if (m.s === this.stage) this._applySnap(m); };
@@ -23,6 +23,7 @@ export class Coop {
     });
     this.on('die', (m) => {
       const e = this.ents.get(m.id);
+      if (m.by) { const sc = (this.scores[m.by] ||= { n: m.n || '?', k: 0 }); sc.k++; if (m.n) sc.n = m.n; }
       if (e) this.ents.delete(m.id);
       const obj = e?.obj; if (obj) { this.scene.remove(obj); obj.userData.dispose?.(); }
       this.o.onDie?.(m);
@@ -34,9 +35,12 @@ export class Coop {
 
   get ready() { return !this.net.connected || performance.now() - this.joinT > 1800; }
   get hostId() {
-    let best = this.net.id, bj = this.joinClock;
+    // a backgrounded tab stops simulating, so it ranks behind every visible player
+    const BG = 1e15;
+    let best = this.net.id, bj = this.joinClock + (document.hidden ? BG : 0);
     for (const p of this.net.peersIn(this.stage)) {
-      if (p.j < bj || (p.j === bj && p.f < best)) { best = p.f; bj = p.j; }
+      const j = p.j + (p.bg ? BG : 0);
+      if (j < bj || (j === bj && p.f < best)) { best = p.f; bj = j; }
     }
     return best;
   }
