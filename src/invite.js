@@ -3,15 +3,15 @@ export const INVITE = {
   buck: 'Bryan',
   dates: {
     title: 'THE DATES',
-    lines: ['[Dates to be confirmed]', 'Lock it in. No excuses.'],
+    lines: ['Friday 22 – Sunday 24 January 2027', 'Friday afternoon to Sunday morning', 'Lock it in. No excuses.'],
   },
   bring: {
     title: 'WHAT TO BRING',
-    lines: ['[Packing list to be confirmed]'],
+    lines: ['Clothes for Friday afternoon, all of Saturday and Sunday morning', 'Tennis gear', 'Swimming gear', 'Fancy lunch outfit', 'Outdoor gear', 'Closed shoes for a potential activity'],
   },
   location: {
     title: 'THE LOCATION',
-    lines: ['[Location to be confirmed]'],
+    lines: ['Bluebush Estate', 'Lovedale'],
   },
   itinerary: {
     title: 'THE ITINERARY',
