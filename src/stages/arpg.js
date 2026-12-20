@@ -377,7 +377,7 @@ function createArpg(ctx, cfg) {
     me.cds[i] = a.cd * up.cd; me.cast = 0.25;
   }
 
-  let rageSeen = '';
+  let rageSeen = '', rageClock = 0, rageAt = -9; const rageQ = [];
   function update(dt) {
     const s = sh();
     // boss phases live in shared state, so a client that missed a packet still gets the banner
@@ -385,8 +385,11 @@ function createArpg(ctx, cfg) {
       const prev = rageSeen.startsWith(s.rg[0] + ':') ? +rageSeen.split(':')[1] : 0, [id, n, x, z, name] = s.rg;
       rageSeen = id + ':' + n;
       const show = (k) => { ui.banner(k === 2 ? `${name.split(',')[0].toUpperCase()} IS ENRAGED<small>Faster, angrier, more red zones. Finish it!</small>` : 'PHASE 2<small>Reinforcements incoming. Keep moving.</small>', 2200); sfx.boom(); fx.ring(x, z, 12, 0xff3030, 0.6); };
-      if (coop.ents.has(id)) { if (n === 2 && prev < 1) { show(1); setTimeout(() => show(2), 2300); } else show(n); }
+      // queued in stage time, so banners never stack on each other or outlive the stage
+      if (coop.ents.has(id)) for (let k = prev + 1; k <= n; k++) { rageAt = Math.max(rageAt + 2.3, rageClock); rageQ.push([rageAt, () => show(k)]); }
     }
+    rageClock += dt;
+    while (rageQ.length && rageQ[0][0] <= rageClock) rageQ.shift()[1]();
     const phase = cfg.phases[s.ph];
     if (!iso && input.locked) {
       const l = input.takeLook(), sens = isTouch ? 0.003 : 0.0025;

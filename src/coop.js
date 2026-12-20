@@ -101,7 +101,7 @@ export class Coop {
     if (host && !this.wasHost) {
       // took over from another host: snapshots carry no AI state, so rebuild it before simulating
       for (const e of this.ents.values()) {
-        if (Number.isFinite(e.tx)) { e.x = e.tx; e.z = e.tz; e.r = e.tr; }
+        if (!Number.isFinite(e.x) && Number.isFinite(e.tx)) { e.x = e.tx; e.z = e.tz; }
         this.o.adopt?.(e);
       }
     }
@@ -120,7 +120,8 @@ export class Coop {
     const k = Math.min(1, dt * 10);
     for (const e of this.ents.values()) {
       if (!e.obj) { e.obj = this.o.makeEnemy(e); this.scene.add(e.obj); }
-      if (!this.isHost) {
+      if (host) { e.tx = e.x; e.tz = e.z; e.tr = e.r; } // so handing host away starts from here, not a stale target
+      else {
         e.moving = Math.hypot(e.tx - e.x, e.tz - e.z) > 0.05;
         e.x = lerp(e.x, e.tx, k); e.z = lerp(e.z, e.tz, k); e.r = angLerp(e.r, e.tr, k);
       }
