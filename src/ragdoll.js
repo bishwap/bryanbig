@@ -48,7 +48,7 @@ export function makeRagdoll(scene, { x, z, r = 0, vx = 0, vz = 0, vy = 9, scale 
         k.m.position.copy(k.a.p).addScaledVector(d, 0.5); k.m.quaternion.setFromUnitVectors(UP, d.multiplyScalar(1 / l)); k.m.scale.set(k.rad, l, k.rad);
       }
       head.position.copy(pts[0].p); d.subVectors(pts[0].p, pts[1].p).normalize(); hairM.position.copy(pts[0].p).addScaledVector(d, 0.03 * scale);
-      if (t > 4.5) g.scale.setScalar(Math.max(0.01, 5.5 - t));
+      if (t > 4.5) { const k = Math.max(0.01, 5.5 - t); g.scale.setScalar(k); g.position.copy(pts[1].p).multiplyScalar(1 - k); }
       if (t > 5.5) { scene.remove(g); return false; }
       return true;
     },
