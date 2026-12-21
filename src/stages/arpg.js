@@ -529,6 +529,7 @@ function createArpg(ctx, cfg) {
       }
     });
     $('prompt').style.display = prompt ? 'block' : 'none'; $('prompt').textContent = prompt;
+    if (isTouch) { const bs = ['a1', 'dodge']; abil.forEach((ab, i) => { if (i && !(ab.unlock > s.ph) && !ab.locked) bs.push('a' + (i + 1)); }); if (prompt) bs.push('act'); if (cfg.mount && s.ph >= cfg.mount.ph) bs.push('mount'); const k = bs.join(); if (k !== me._bk) { me._bk = k; input.onlyButtons(bs); } }
     if (dialogT > 0) { dialogT -= dt; if (dialogT <= 0) $('dialog').style.display = 'none'; }
 
     Object.assign(coop.me, { x: me.x, y: 0, z: me.z, r: me.r, hp: me.hp });

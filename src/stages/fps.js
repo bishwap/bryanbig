@@ -168,8 +168,11 @@ export function createFps(ctx) {
     <div class="bl"><div class="money" id="money">$800</div>✚ <span id="hp">100</span> <span class="arm">⛨ <span id="arm">0</span></span><small>HEALTH · ARMOR</small></div><div class="br"><span id="ammo">12</span> / ∞ <span class="arm">💣<span id="nades">0</span></span><small id="gname"></small></div>
     <div class="scopeov" id="scopeov"></div><div class="buy" id="buy"></div>
     <div class="prompt" id="prompt"></div><div class="bar" id="bar"><i></i></div><div class="vig" id="vig"></div>
-    <div class="dead" id="dead"></div><div class="help" id="help">Click to lock mouse · WASD move · Click shoot · R reload · Space jump · B buy menu · 1 rifles · 2 pistol · G grenade</div>`;
+    <button class="aa" id="aa"></button><div class="dead" id="dead"></div><div class="help" id="help">Click to lock mouse · WASD move · Click shoot · R reload · Space jump · B buy menu · 1 rifles · 2 pistol · G grenade</div>`;
   const $ = (id) => ui.hud.querySelector('#' + id);
+  let aimAssist = localStorage.getItem('bq_aa') !== '0';
+  { const b = $('aa'), draw = () => { b.textContent = `AUTO-FIRE ${aimAssist ? 'ON' : 'OFF'}`; b.classList.toggle('off', !aimAssist); };
+    if (!isTouch) b.remove(); else { draw(); b.onclick = () => { aimAssist = !aimAssist; localStorage.setItem('bq_aa', aimAssist ? '1' : '0'); draw(); ui.toast(aimAssist ? 'Auto-fire on: shoots when your crosshair is on a maid' : 'Auto-fire off: use the Fire button'); }; } }
   input.setButtons([{ id: 'fire', label: '🔫', sub: 'Fire', cls: 'big' }, { id: 'jump', label: '⤒', sub: 'Jump' }, { id: 'swap', label: '⇄', sub: 'Swap', tone: 'util' }, { id: 'scope', label: '◎', sub: 'Scope' }, { id: 'nade', label: '💣', sub: 'Nade', tone: 'util' }, { id: 'buy', label: '$', sub: 'Buy', tone: 'util' }]);
   input.lock(true);
   music('fps');
@@ -504,7 +507,7 @@ export function createFps(ctx) {
       else if (me.cd <= 0 && !won && !buyOpen) {
         const tg = aimTarget();
         if (G.auto ? input.down('fire') : input.hit('fire') || (isTouch && input.down('fire'))) shoot(tg);
-        else if (isTouch && tg.e && !G.scope) shoot(tg);
+        else if (isTouch && aimAssist && tg.e && !G.scope) shoot(tg);
       }
     }
 

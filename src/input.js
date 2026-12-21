@@ -90,19 +90,10 @@ export class Input {
     this.touchRoot.innerHTML = '';
     this.btnHeld.clear();
     if (!isTouch) return;
-    // Thumb arc: the main button sits in the corner, the rest fan out around it in two rings.
-    const RING = [[104, 60, [0, 45, 90]], [180, 52, [0, 30, 60, 90]]];
-    let n = 0;
     for (const b of list) {
       const el = document.createElement('button');
       const main = /\bbig\b/.test(b.cls || '');
       el.className = 'tbtn ' + (main ? 'big ' : '') + (b.tone || ''); el.innerHTML = b.label + (b.sub ? `<small>${b.sub}</small>` : ''); el.dataset.id = b.id;
-      let cx = 64, cy = 68, size = 92;
-      if (!main) {
-        const ring = RING[n < 3 ? 0 : 1], a = ring[2][(n < 3 ? n : n - 3) % ring[2].length] * Math.PI / 180; n++;
-        cx += Math.cos(a) * ring[0]; cy += Math.sin(a) * ring[0]; size = ring[1];
-      }
-      el.style.cssText = `width:${size}px;height:${size}px;right:calc(${Math.round(cx - size / 2)}px + env(safe-area-inset-right));bottom:calc(${Math.round(cy - size / 2)}px + env(safe-area-inset-bottom))`;
       el.addEventListener('touchstart', (e) => {
         this.btnHeld.add(b.id); this.pressed.add('btn:' + b.id); el.classList.add('on'); navigator.vibrate?.(8);
         for (const t of e.changedTouches) this.touches.set(t.identifier, { x: t.clientX, y: t.clientY });
@@ -113,12 +104,28 @@ export class Input {
       el.addEventListener('touchend', up); el.addEventListener('touchcancel', up);
       this.touchRoot.appendChild(el);
     }
+    this.layoutButtons();
+  }
+
+  // Thumb arc: the main button sits in the corner; the buttons currently shown pack into two rings around it, no gaps.
+  layoutButtons() {
+    const RING = [[104, 60, [0, 45, 90]], [182, 56, [0, 30, 60, 90]]];
+    let n = 0;
+    for (const el of this.touchRoot.children) {
+      if (el.style.display === 'none') continue;
+      let cx = 64, cy = 68, size = 92;
+      if (!el.classList.contains('big')) {
+        const ring = RING[n < 3 ? 0 : 1], a = ring[2][(n < 3 ? n : n - 3) % ring[2].length] * Math.PI / 180; n++;
+        cx += Math.cos(a) * ring[0]; cy += Math.sin(a) * ring[0]; size = ring[1];
+      }
+      Object.assign(el.style, { width: size + 'px', height: size + 'px', right: `calc(${Math.round(cx - size / 2)}px + env(safe-area-inset-right))`, bottom: `calc(${Math.round(cy - size / 2)}px + env(safe-area-inset-bottom))` });
+    }
   }
 
   // Hide touch buttons while a menu is open; `keep` lists ids that stay.
   showButtons(on, keep = []) { for (const el of this.touchRoot.children) el.style.visibility = on || keep.includes(el.dataset.id) ? '' : 'hidden'; }
   // Show only the buttons a stage currently needs (independent of showButtons).
-  onlyButtons(ids) { for (const el of this.touchRoot.children) el.style.display = ids.includes(el.dataset.id) ? '' : 'none'; }
+  onlyButtons(ids) { for (const el of this.touchRoot.children) { const on = ids.includes(el.dataset.id); if (!on && el.classList.contains('on')) { el.classList.remove('on'); this.btnHeld.delete(el.dataset.id); } el.style.display = on ? '' : 'none'; } this.layoutButtons(); }
   lock(on) {
     this.wantLock = on && !isTouch;
     if (!on && document.pointerLockElement) document.exitPointerLock();
