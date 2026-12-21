@@ -217,7 +217,7 @@ function createArpg(ctx, cfg) {
     if (me.mt) d *= 0.6;
     d *= (me.cls?.take ?? 1) * up.take;
     me.hp -= d; me.lastHurt = 0; sfx.hurt();
-    $('vig').style.opacity = 0.6; setTimeout(() => { $('vig').style.opacity = 0; }, 200);
+    { const v = $('vig'); v.style.opacity = 0.6; setTimeout(() => { v.style.opacity = 0; }, 200); }
     if (me.hp <= 0) { me.hp = 0; me.dead = 4; ui.toast('You died. Release spirit…'); }
   }
   coop.on('dmg', (m) => { if (m.to === net.id) hurt(m.d); });

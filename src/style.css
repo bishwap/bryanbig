@@ -236,3 +236,4 @@ button{font:inherit;color:inherit;cursor:pointer}
 @media (max-width:380px){.stick{width:100px;height:100px;margin:-50px 0 0 -50px;left:calc(76px + env(safe-area-inset-left))}.stick:not(.on){margin:0 0 0 -50px}.stick i{left:24px;top:24px}}
 .touchdev .prompt{top:40%}
 @media (orientation:landscape) and (max-height:500px){.touchdev .prompt{top:56%;max-width:38vw}}
+body:has(#banner.on) .prompt{opacity:0}

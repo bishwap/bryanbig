@@ -250,7 +250,7 @@ export function createFps(ctx) {
     if (m.to !== net.id || me.dead > 0 || won) return;
     const soak = Math.min(me.armor, m.d * 0.5); me.armor -= soak;
     me.hp -= m.d - soak; me.lastHurt = 0; sfx.hurt(); ui.shake(Math.min(10, 3 + m.d * 0.25));
-    $('vig').style.opacity = 0.7; setTimeout(() => { $('vig').style.opacity = 0; }, 200);
+    { const v = $('vig'); v.style.opacity = 0.7; setTimeout(() => { v.style.opacity = 0; }, 200); }
     if (me.hp <= 0) { me.hp = 0; me.dead = 3.5; coop.emit('pdead', { n: ctx.name }); say(coop.ents.get(m.by), pick(LINES.frag), '#ff6a8a'); }
     else if (Math.random() < 0.35) say(coop.ents.get(m.by), pick(LINES.hit), '#ff9ad0');
   });
