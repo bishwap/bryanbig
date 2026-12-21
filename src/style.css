@@ -233,3 +233,6 @@ button{font:inherit;color:inherit;cursor:pointer}
 .cs .aa{position:absolute;left:calc(10px + env(safe-area-inset-left));top:calc(74px + env(safe-area-inset-top));pointer-events:auto;min-height:44px;padding:8px 14px;border-radius:22px;border:1px solid #7dffa0aa;background:#0b0e18a8;color:#7dffa0;font:700 11px system-ui;letter-spacing:.05em;text-shadow:none}
 .cs .aa.off{color:#fff9;border-color:#fff5}
 .touchdev .prompt{white-space:normal;max-width:calc(92vw - env(safe-area-inset-left) - env(safe-area-inset-right));width:max-content;text-align:center;font-size:13px}
+@media (max-width:380px){.stick{width:100px;height:100px;margin:-50px 0 0 -50px;left:calc(76px + env(safe-area-inset-left))}.stick:not(.on){margin:0 0 0 -50px}.stick i{left:24px;top:24px}}
+.touchdev .prompt{top:40%}
+@media (orientation:landscape) and (max-height:500px){.touchdev .prompt{top:56%;max-width:38vw}}
