@@ -475,7 +475,7 @@ function createArpg(ctx, cfg) {
       else if (me.casting.t <= 0) { const ci = me.casting.i; me.casting = null; useAbility(ci, true); }
     }
     if (isTouch) { const pk = (cfg.classes && !me.cls) || upOpen; if (pk !== me._pk) { me._pk = pk; input.showButtons(!pk); } }
-    if (upOffer) { const busy = (cfg.classes && !me.cls) || dialogT > 0 || rollT > 0; $('upick').style.display = busy ? 'none' : 'block'; }
+    if (upOffer) { const busy = (cfg.classes && !me.cls) || dialogT > 0 || rollT > 0; if (busy && upOpen) { upOpen = false; showUps(); } $('upick').style.display = busy ? 'none' : 'block'; }
     const cb = $('cast'); cb.style.display = me.casting ? 'block' : 'none';
     if (me.casting) { cb.firstChild.style.width = (1 - me.casting.t / me.casting.total) * 100 + '%'; cb.lastChild.textContent = abil[me.casting.i].name; }
     // ground loot
