@@ -83,6 +83,7 @@ export class Input {
     canvas.addEventListener('touchmove', move, { passive: false });
     canvas.addEventListener('touchend', end); canvas.addEventListener('touchcancel', end);
     this._tmove = move; this._tend = end;
+    addEventListener('resize', () => this.layoutButtons());
   }
 
   // Stage declares its buttons: [{id,label,cls}] — rendered as touch buttons on phones.
@@ -109,7 +110,8 @@ export class Input {
 
   // Thumb arc: the main button sits in the corner; the buttons currently shown pack into two rings around it, no gaps.
   layoutButtons() {
-    const RING = [[104, 60, [0, 45, 90]], [182, 56, [0, 30, 60, 90]]];
+    // on narrow portrait screens the outer ring starts higher so it stays clear of the move stick
+    const RING = [[104, 60, [0, 45, 90]], [182, 56, innerWidth < 480 ? [30, 50, 70, 90] : [0, 30, 60, 90]]];
     let n = 0;
     for (const el of this.touchRoot.children) {
       if (el.style.display === 'none') continue;
