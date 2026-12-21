@@ -170,7 +170,7 @@ export function createFps(ctx) {
     <div class="prompt" id="prompt"></div><div class="bar" id="bar"><i></i></div><div class="vig" id="vig"></div>
     <div class="dead" id="dead"></div><div class="help" id="help">Click to lock mouse · WASD move · Click shoot · R reload · Space jump · B buy menu · 1 rifles · 2 pistol · G grenade</div>`;
   const $ = (id) => ui.hud.querySelector('#' + id);
-  input.setButtons([{ id: 'fire', label: '🔫', sub: 'Fire', cls: 'big' }, { id: 'jump', label: '⤒', sub: 'Jump' }, { id: 'reload', label: '↻', sub: 'Reload' }, { id: 'scope', label: '◎', sub: 'Scope' }, { id: 'swap', label: '⇄', sub: 'Swap', tone: 'util' }, { id: 'nade', label: '💣', sub: 'Nade', tone: 'util' }, { id: 'buy', label: '$', sub: 'Buy', tone: 'util' }]);
+  input.setButtons([{ id: 'fire', label: '🔫', sub: 'Fire', cls: 'big' }, { id: 'jump', label: '⤒', sub: 'Jump' }, { id: 'swap', label: '⇄', sub: 'Swap', tone: 'util' }, { id: 'scope', label: '◎', sub: 'Scope' }, { id: 'nade', label: '💣', sub: 'Nade', tone: 'util' }, { id: 'buy', label: '$', sub: 'Buy', tone: 'util' }]);
   input.lock(true);
   music('fps');
   ui.banner('WAIFU-STRIKE<small>The gamer maids want the Slurpee machine. Hold the 7-Eleven for 5 rounds.</small>', 3500);
@@ -335,7 +335,7 @@ export function createFps(ctx) {
     return true;
   }
   // compass to the nearest straggler, so the last maid is never a hunt
-  let bpSeen = '', markT = 0, markK = 0;
+  let bpSeen = '', markT = 0, markK = 0, btnKey = '';
   // hit marker: white on a hit, larger on a headshot, red and largest on a kill
   const mark = (k) => { const h = $('hitm'); if (!h) return; const nw = performance.now(); if (k < 2 && nw < markK) return; if (k === 2) markK = nw + 220; h.style.opacity = 1; h.style.transform = `scale(${[1, 1.35, 1.8][k]})`; h.style.setProperty('--hc', k === 2 ? '#ff2a2a' : '#fff'); h.style.filter = k === 2 ? 'drop-shadow(0 0 3px #f00)' : ''; clearTimeout(markT); markT = setTimeout(() => { h.style.opacity = 0; }, k === 2 ? 220 : 100); };
   const hunt = () => {
@@ -500,7 +500,7 @@ export function createFps(ctx) {
         ui.toast('Fire in the hole!'); sfx.reload();
       }
       if (me.reload > 0) { me.reload -= dt; if (me.reload <= 0) me.ammo = G.mag; }
-      else if ((input.hit('reload') && me.ammo < G.mag) || me.ammo <= 0) { me.reload = G.reload; me.scoped = false; }
+      else if ((input.hit('reload') && me.ammo < G.mag) || me.ammo <= 0 || (isTouch && me.ammo < G.mag && me.cd < -2.5)) { me.reload = G.reload; me.scoped = false; }
       else if (me.cd <= 0 && !won && !buyOpen) {
         const tg = aimTarget();
         if (G.auto ? input.down('fire') : input.hit('fire') || (isTouch && input.down('fire'))) shoot(tg);
@@ -559,6 +559,7 @@ export function createFps(ctx) {
           : `Round ${s.ph + 1}/${ROUNDS} — Maids left: ${left}${hunt()}${bossBar}<small>🥤 Slurpee machine <b style="color:${mh > 60 ? '#7fe8ff' : mh > 30 ? '#ffd54a' : '#f66'}">${mh}%</b> · ${1 + coop.avatars.size} defender${coop.avatars.size ? 's' : ''}</small>`;
     $('hp').textContent = Math.ceil(me.hp);
     $('ammo').textContent = me.reload > 0 ? '--' : me.ammo;
+    if (isTouch) { const bs = ['fire', 'jump']; if (Object.keys(me.owned).length > 1) bs.push('swap'); if (GUNS[me.gun].scope) bs.push('scope'); if (me.nades > 0) bs.push('nade'); if (buying || buyOpen) bs.push('buy'); const k = bs.join(); if (k !== btnKey) { btnKey = k; input.onlyButtons(bs); } }
     $('money').textContent = '$' + me.money; $('arm').textContent = Math.ceil(me.armor); $('nades').textContent = me.nades; $('gname').textContent = GUNS[me.gun].name;
     if (s.ph >= ROUNDS && !won) {
       won = true; ui.banner('7-ELEVEN DEFENDED<small>The Slurpees are safe. The boys win.</small>', 4000); ctx.win();
