@@ -15,7 +15,7 @@ import { createWow, createDiablo } from './stages/arpg.js';
 import { createKart } from './stages/kart.js';
 
 const STAGES = [
-  { id: 'fps', hook: 'Beat the gamer girls to get the dates', n: 'Stage 1', em: '🔫', title: 'COUNTER-STAG', key: 'dates', reward: 'the dates', make: createFps,
+  { id: 'fps', hook: 'Beat the gamer girls to get the dates', n: 'Stage 1', em: '🔫', title: 'WAIFU-STRIKE', key: 'dates', reward: 'the dates', make: createFps,
     desc: 'Gamer maids are raiding the 7-Eleven. Defend the Slurpee machine for 5 rounds.' },
   { id: 'wow', hook: 'Reach the Gates of China to get the packing list', n: 'Stage 2', em: '🧋', title: 'WORLD OF BOBACRAFT', key: 'bring', reward: 'what to bring', make: createWow,
     desc: 'Journey to China: pick a class, collect insulin, ride a Cybertruck, raid the gate.' },

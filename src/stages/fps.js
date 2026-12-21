@@ -173,7 +173,7 @@ export function createFps(ctx) {
   input.setButtons([{ id: 'fire', label: '🔫', sub: 'Fire', cls: 'big' }, { id: 'jump', label: '⤒', sub: 'Jump' }, { id: 'reload', label: '↻', sub: 'Reload' }, { id: 'scope', label: '◎', sub: 'Scope' }, { id: 'swap', label: '⇄', sub: 'Swap', tone: 'util' }, { id: 'nade', label: '💣', sub: 'Nade', tone: 'util' }, { id: 'buy', label: '$', sub: 'Buy', tone: 'util' }]);
   input.lock(true);
   music('fps');
-  ui.banner('COUNTER-STAG<small>The gamer maids want the Slurpee machine. Hold the 7-Eleven for 5 rounds.</small>', 3500);
+  ui.banner('WAIFU-STRIKE<small>The gamer maids want the Slurpee machine. Hold the 7-Eleven for 5 rounds.</small>', 3500);
 
   // ----- state -----
   const me = { x: START.x + rand(-3, 3), y: 0, z: START.z, vy: 0, yaw: Math.PI, pitch: 0, hp: 100, ammo: 12, cd: 0, money: 800, armor: 0, nades: 0, gun: 'usp', owned: { usp: 12 }, kills: 0, scoped: false, reload: 0, dead: 0, lastHurt: 0, defuse: 0 };
@@ -554,14 +554,14 @@ export function createFps(ctx) {
       if (coop.ents.has(s.bp[0])) { ui.banner(s.bp[1] === 2 ? '🔴 THE HEAD MAID IS LIVE<small>Enraged: faster, and the ban hammer comes quicker. Finish her!</small>' : '👑 THE HEAD MAID CALLED HER MODS<small>Break line of sight when her laser locks on.</small>', 2400); sfx.boom(); ui.shake(8); }
     }
     $('obj').innerHTML = !coop.ready ? 'Syncing with squad…'
-      : s.ph >= ROUNDS ? 'Counter-Stags win'
+      : s.ph >= ROUNDS ? 'The boys win'
         : buying ? `BUY TIME — Round ${s.ph + 1}/${ROUNDS} in 0:${String(Math.max(0, Math.ceil(s.bt || 0))).padStart(2, '0')}<small>${isTouch ? 'Tap $' : 'Press B'} to buy weapons and armor · ${readySet.has(net.id) ? 'READY ✔ waiting for squad' : isTouch ? '<b id="rdy" style="pointer-events:auto;color:#7dff9a;padding:6px 10px;border:1px solid #7dff9a;border-radius:6px;display:inline-block;margin-top:4px">TAP WHEN READY ▶</b>' : '<b style="color:#7dff9a">ENTER</b> when ready'}</small>`
           : `Round ${s.ph + 1}/${ROUNDS} — Maids left: ${left}${hunt()}${bossBar}<small>🥤 Slurpee machine <b style="color:${mh > 60 ? '#7fe8ff' : mh > 30 ? '#ffd54a' : '#f66'}">${mh}%</b> · ${1 + coop.avatars.size} defender${coop.avatars.size ? 's' : ''}</small>`;
     $('hp').textContent = Math.ceil(me.hp);
     $('ammo').textContent = me.reload > 0 ? '--' : me.ammo;
     $('money').textContent = '$' + me.money; $('arm').textContent = Math.ceil(me.armor); $('nades').textContent = me.nades; $('gname').textContent = GUNS[me.gun].name;
     if (s.ph >= ROUNDS && !won) {
-      won = true; ui.banner('7-ELEVEN DEFENDED<small>The Slurpees are safe. Counter-Stags win.</small>', 4000); ctx.win();
+      won = true; ui.banner('7-ELEVEN DEFENDED<small>The Slurpees are safe. The boys win.</small>', 4000); ctx.win();
     }
   }
 
