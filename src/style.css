@@ -245,7 +245,8 @@ body:has(#banner.on) .prompt{opacity:0}
 
 /* phone level-up: chip, then a centred picker */
 .touchdev .rpg .ups{top:calc(146px + env(safe-area-inset-top))}
-.touchdev .rpg .upick:not(.open){width:auto;top:calc(112px + env(safe-area-inset-top))}
+.touchdev .rpg .upick:not(.open){width:auto;left:calc(10px + env(safe-area-inset-left));transform:none;top:calc(172px + env(safe-area-inset-top))}
+.touchdev .toast{max-width:55vw}
 .rpg .upick .chip{display:block;width:auto;min-height:44px;margin:0;padding:8px 16px;border-radius:22px;font:700 13px system-ui;color:#ffe14a;text-align:center;white-space:nowrap;animation:pop .35s cubic-bezier(.2,1.6,.4,1)}
 .touchdev .rpg .upick.open{top:50%;transform:translate(-50%,-50%);width:min(500px,94vw);background:#0c0a06e8;border:1px solid #ffe14a88;border-radius:12px;padding:10px 8px;z-index:20}
 .touchdev .rpg .upick.open button[data-i]{min-height:76px;padding:8px 4px}

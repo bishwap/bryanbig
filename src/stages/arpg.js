@@ -92,7 +92,7 @@ function createArpg(ctx, cfg) {
     if (!upOffer) upOffer = [...UPS].sort(() => Math.random() - 0.5).slice(0, 3);
     el.classList.toggle('open', upOpen);
     // phones: a small chip until tapped, so the cards never cover the fight
-    if (isTouch && !upOpen) { el.innerHTML = `<button class="chip">⬆ LEVEL UP${upPending > 1 ? ` ×${upPending}` : ''} · tap to pick</button>`; el.style.display = 'block'; el.firstChild.onclick = () => { upOpen = true; showUps(); }; return; }
+    if (isTouch && !upOpen) { el.innerHTML = `<button class="chip">⬆ LEVEL UP${upPending > 1 ? ` ×${upPending}` : ''}</button>`; el.style.display = 'block'; el.firstChild.onclick = () => { upOpen = true; showUps(); }; return; }
     el.innerHTML = `<h3>LEVEL UP: pick an upgrade${upPending > 1 ? ` (${upPending})` : ''}</h3>` + upOffer.map((u, i) => `<button data-i="${i}"><span>${u.i}</span><b>${isTouch ? '' : i + 7 + ' · '}${u.n}</b><small>${u.d}</small></button>`).join('') + (isTouch ? '<button class="later">Later</button>' : '');
     el.style.display = 'block'; if (document.pointerLockElement) document.exitPointerLock();
     el.querySelectorAll('button[data-i]').forEach((b) => { b.onclick = () => takeUp(+b.dataset.i); });
