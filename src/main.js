@@ -50,6 +50,11 @@ const ui = {
     $('#toasts').appendChild(t); setTimeout(() => t.remove(), 4000);
     while ($('#toasts').children.length > 5) $('#toasts').firstChild.remove();
   },
+  shake(px = 6, ms = 240) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const f = [0, 1, -1, 0.7, -0.5, 0].map((k, i) => ({ transform: `translate(${k * px}px,${(i % 2 ? -k : k) * px * 0.6}px)` }));
+    canvas.animate(f, { duration: ms });
+  },
   banner(html, ms = 2200) {
     const b = $('#banner'); b.innerHTML = `<div>${html}</div>`; b.classList.add('on');
     clearTimeout(ui._bt); ui._bt = setTimeout(() => b.classList.remove('on'), ms);

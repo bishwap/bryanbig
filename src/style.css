@@ -223,3 +223,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 .board .row.mvp{font-weight:800;color:#a01818}
 .acts{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}
 .acts a.btn{text-decoration:none;display:inline-block}
+
+.kart .podium{position:absolute;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(300px,86vw);background:#000a;border:1px solid #ffe14a88;border-radius:10px;padding:6px 12px;opacity:0;transition:opacity .6s;font:600 13px system-ui;color:#fff}
+.kart .podium.on{opacity:1}
+.kart .podium div{display:flex;justify-content:space-between;gap:10px;padding:1px 0}
+.kart .podium .me{color:#ffe14a}
+@media (orientation:landscape) and (max-height:480px){.kart .podium{left:auto;right:10px;transform:none;width:230px;font-size:11px}}

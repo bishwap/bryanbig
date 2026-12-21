@@ -24,6 +24,7 @@ const PTS = (() => {
   return pts;
 })();
 const NEED = 3, START = 46;
+const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 const RIVALS = [
   { n: 'Elon (Cybertruck)', c: 0xb9bec4, v: 28, kind: 'ct' },
   { n: 'Tofu Delivery 86', c: 0xffffff, v: 26.5, panda: true },
@@ -249,7 +250,7 @@ export function createKart(ctx) {
   });
   const remotes = new Map();
   const COLORS = [0x3a7bff, 0x2ecc71, 0xf1c40f, 0x9b59b6, 0x1abc9c, 0xff7ab8];
-  let ph = 'grid', t0 = 0, lastCount = 9, clock = 0, joinClock = Date.now(), scrape = 0, done = false, placed = 0; const finished = new Set();
+  let ph = 'grid', t0 = 0, lastCount = 9, clock = 0, joinClock = Date.now(), scrape = 0, done = false, placed = 0; const finished = new Set(), peerFin = new Map();
 
   function reset() {
     const g = place(START - 6 - slot * 2, [-4.5, 0, 4.5][slot]);
@@ -271,7 +272,7 @@ export function createKart(ctx) {
   ui.hud.className = 'kart';
   ui.hud.innerHTML = `<div class="pos" id="pos"></div><div class="lap" id="lap"></div><div class="spd"><span id="spd">0</span> <small>km/h</small></div>
     <div class="item" id="item"></div><div class="cup" id="cup"></div><div class="kmsg" id="kmsg"></div><canvas id="mm" width="120" height="120" style="position:absolute;right:calc(14px + env(safe-area-inset-right));bottom:${isTouch ? 'auto;top:118px' : '14px'};opacity:.85"></canvas>
-    <div class="fin" id="fin"><b>CONGRATS, LEGENDS!</b><span>See you at my bucks. — Bryan</span></div><div class="carpick" id="carpick"></div><button class="btn startbtn" id="go">START RACE ▶</button>
+    <div class="fin" id="fin"><b>CONGRATS, LEGENDS!</b><span>See you at my bucks. — Bryan</span></div><div class="podium" id="podium"></div><div class="carpick" id="carpick"></div><button class="btn startbtn" id="go">START RACE ▶</button>
     <div class="help" id="khelp" style="position:absolute;left:50%;bottom:10px;transform:translateX(-50%);font:12px system-ui;font-style:normal;opacity:.8;white-space:nowrap">${isTouch ? '' : 'W gas · A/D steer · S brake · SPACE drift (hold in corners, release for turbo) · E use item · hold W just before GO for a rocket start'}</div>`;
   const $ = (id) => ui.hud.querySelector('#' + id);
   input.setButtons([{ id: 'drift', label: '💨', sub: 'Drift', cls: 'big' }, { id: 'brake', label: '⏷', sub: 'Brake' }, { id: 'item', label: '🧋', sub: 'Item', tone: 'util' }]);
@@ -295,11 +296,11 @@ export function createKart(ctx) {
     }; });
   };
   drawPick();
-  const begin = (delay) => { t0 = performance.now() + delay; ph = 'count'; lastCount = 9; done = false; finished.clear(); reset(); $('go').style.display = 'none'; $('carpick').style.display = 'none'; };
+  const begin = (delay) => { t0 = performance.now() + delay; ph = 'count'; lastCount = 9; done = false; finished.clear(); peerFin.clear(); reset(); $('go').style.display = 'none'; $('carpick').style.display = 'none'; };
   $('go').onclick = () => { if (ph === 'grid' || ph === 'done') net.emit('kstart', { n: ctx.name }); };
   const offs = [
     net.on('kstart', (m) => { if (ph === 'grid' || ph === 'done') { begin(4000); if (m.f !== net.id) ui.toast(`<b>${m.n}</b> started the race`); } }),
-    net.on('kfin', (m) => { if (m.f !== net.id) { finished.add(m.f); ui.toast(`🏁 <b>${m.n}</b> finished P${m.p}`); } }),
+    net.on('kfin', (m) => { if (m.f !== net.id) { finished.add(m.f); peerFin.set(m.f, { n: m.n, t: performance.now() - t0 }); ui.toast(`🏁 <b>${m.n}</b> finished P${m.p}`); } }),
   ];
 
   // ----- glee club -----
@@ -399,6 +400,15 @@ export function createKart(ctx) {
     }
     f.t += dt;
     if (f.t > 2.4) $('fin').classList.add('on');
+    if (f.t > 3.2 && (f.bt = (f.bt || 0) - dt) <= 0) {
+      // podium: finishers by time, then whoever is still climbing by distance
+      f.bt = 0.5;
+      const tm = (ms) => `${Math.floor(ms / 60000)}:${(ms / 1000 % 60).toFixed(1).padStart(4, '0')}`;
+      const rows = [{ n: ctx.name, t: me.fin - t0, me: 1 }, ...ais.map((a) => ({ n: a.n, t: a.fin ? a.fin - t0 : 0, d: a.d })), ...[...peerFin.values()]]
+        .sort((a, b) => (a.t && b.t ? a.t - b.t : a.t ? -1 : b.t ? 1 : b.d - a.d));
+      $('podium').innerHTML = rows.slice(0, 6).map((r, i) => `<div${r.me ? ' class="me"' : ''}><span>${['🥇', '🥈', '🥉'][i] || i + 1} ${esc(r.n)}</span><b>${r.t ? tm(r.t) : 'still climbing'}</b></div>`).join('');
+      $('podium').classList.add('on');
+    }
     if (f.t > 8 && !f.won) { f.won = true; if (alive) ctx.win(); }
     const k = 1 - Math.pow(1 - Math.min(1, f.t / 2.6), 3), y = f.top - 34 + k * 55 + Math.sin(f.t * 2) * 0.8;
     bryan.position.set(f.bx, y, f.bz); bryan.rotation.z = Math.sin(f.t * 0.8) * 0.025; bryan.userData.rays.rotation.z = f.t * 0.12; bryan.userData.rays.scale.setScalar(1 + Math.sin(f.t * 2.2) * 0.05);
@@ -465,7 +475,7 @@ export function createKart(ctx) {
       const over = Math.abs(lat) - lim, sg = Math.sign(lat);
       me.x -= s.tz * over * sg; me.z += s.tx * over * sg; lat = lim * sg;
       me.v *= 1 - clamp((T.tank ? 0.35 : 1.3) * dt, 0, 1); me.h = angLerp(me.h, s.h, clamp(2.5 * dt, 0, 1)); me.va = angLerp(me.va, s.h, clamp(5 * dt, 0, 1));
-      scrape -= dt; if (scrape <= 0 && me.v > 8) { scrape = 0.25; me.cup = Math.max(0, me.cup - (T.tank ? 2 : T.fragile ? 10 : 5)); me.gut = 0; sfx.crash(); fx.burst(me.x, me.y + 0.5, me.z, 0xffc040, 5, 4, 0.08); }
+      scrape -= dt; if (scrape <= 0 && me.v > 8) { scrape = 0.25; me.cup = Math.max(0, me.cup - (T.tank ? 2 : T.fragile ? 10 : 5)); me.gut = 0; sfx.crash(); ui.shake(7); fx.burst(me.x, me.y + 0.5, me.z, 0xffc040, 5, 4, 0.08); }
     }
     me.y = lerp(me.y, s.y, clamp(12 * dt, 0, 1));
     if (racing) {

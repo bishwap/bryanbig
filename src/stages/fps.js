@@ -236,17 +236,17 @@ export function createFps(ctx) {
       fx.burst(m.x, 1.2, m.z, 0xff7ab8, 18, 5); fx.text(pick(LINES.die), m.x, 2.2, m.z, '#ff9ad0', 0.5);
       ui.toast(`<b>${m.n || '?'}</b> ︻╦╤─ ${m.k === 'boss' ? 'Head Maid' : (TYPES[m.st] || TYPES[0]).tag.toLowerCase()}`);
       if (m.by === net.id) { const now = performance.now(); me.streak = now - (me.streakT || 0) < 4500 ? (me.streak || 1) + 1 : 1; me.streakT = now; if (me.streak >= 2) { const c = ['DOUBLE KILL', 'TRIPLE KILL', 'ULTRA KILL', 'RAMPAGE', 'BIG BRYAN ENERGY'][Math.min(4, me.streak - 2)]; ui.toast(`<b style="color:#ffe14a">${c}</b> · +$${me.streak * 100}`); pay(me.streak * 100, c.toLowerCase()); if (me.streak >= 3) sfx.go?.(); }
-      sfx.kill(); me.kills++; pay(m.k === 'boss' ? 1500 : (TYPES[m.st] || TYPES[0]).pay, 'kill'); }
+      sfx.kill(); mark(2); me.kills++; pay(m.k === 'boss' ? 1500 : (TYPES[m.st] || TYPES[0]).pay, 'kill'); }
     },
     hostTick,
-    adopt: (e) => { e.cd = rand(1, 2.5); e.flank ??= e.id % 2 ? 1 : -1; e.raid ??= 0; e.wind = 0; e.stuck = 0; },
+    adopt: (e) => { if (e.k === 'boss') { e.sum = e.hp < e.mhp * 0.33 ? 2 : e.hp < e.mhp * 0.66 ? 1 : 0; e.bt = 4; } e.cd = rand(1, 2.5); e.flank ??= e.id % 2 ? 1 : -1; e.raid ??= 0; e.wind = 0; e.stuck = 0; },
   });
   const sh = () => coop.shared;
 
   coop.on('dmg', (m) => {
     if (m.to !== net.id || me.dead > 0 || won) return;
     const soak = Math.min(me.armor, m.d * 0.5); me.armor -= soak;
-    me.hp -= m.d - soak; me.lastHurt = 0; sfx.hurt();
+    me.hp -= m.d - soak; me.lastHurt = 0; sfx.hurt(); ui.shake(Math.min(10, 3 + m.d * 0.25));
     $('vig').style.opacity = 0.7; setTimeout(() => { $('vig').style.opacity = 0; }, 200);
     if (me.hp <= 0) { me.hp = 0; me.dead = 3.5; coop.emit('pdead', { n: ctx.name }); say(coop.ents.get(m.by), pick(LINES.frag), '#ff6a8a'); }
     else if (Math.random() < 0.35) say(coop.ents.get(m.by), pick(LINES.hit), '#ff9ad0');
@@ -295,7 +295,7 @@ export function createFps(ctx) {
       const mix = [[0, 0, 0, 0, 1], [0, 0, 1, 0, 1, 2, 0], [0, 1, 2, 0, 3, 0, 1, 0, 2], [0, 4, 1, 2, 3, 0, 1, 0, 2, 0, 4], [0, 4, 1, 2, 3, 0, 1, 2, 4, 0, 3, 1]][r], st = mix[i % mix.length], T = TYPES[st];
       coop.spawn('short', sp[0] + rand(-2, 2), sp[1] + rand(-2, 2), Math.round((50 + r * 9) * T.hp), { st, cd: rand(1.5, 3.5), raid: st === 0 && i % 2 === 0 ? 1 : 0, flank: Math.random() < 0.5 ? 1 : -1 });
     }
-    if (r === ROUNDS - 1) coop.spawn('boss', 0, 24, 420, { cd: 2 });
+    if (r === ROUNDS - 1) coop.spawn('boss', 0, 24, 1300 + 500 * Math.min(4, coop.players().length - 1), { cd: 2, bt: 5, sum: 0 });
   }
   const go = (e, ux, uz, v, dt) => { if (e.stuck > 0) { e.stuck -= dt; ux = e.sx; uz = e.sz; } e.x += ux * v * dt; e.z += uz * v * dt; e.moving = true; };
   const fire = (e, t, dmg) => { coop.emit('eshot', { id: e.id, x: t.x, z: t.z }); if (dmg) coop.emit('dmg', { to: t.id, d: dmg, by: e.id }); };
@@ -335,6 +335,9 @@ export function createFps(ctx) {
     return true;
   }
   // compass to the nearest straggler, so the last maid is never a hunt
+  let bpSeen = '', markT = 0;
+  // hit marker: white on a hit, larger on a headshot, red and largest on a kill
+  const mark = (k) => { const h = $('hitm'); if (!h) return; h.style.opacity = 1; h.style.transform = `scale(${[1, 1.35, 1.8][k]})`; h.style.filter = k === 2 ? 'drop-shadow(0 0 3px #f00) sepia(1) saturate(30) hue-rotate(-50deg)' : ''; clearTimeout(markT); markT = setTimeout(() => { h.style.opacity = 0; }, k === 2 ? 220 : 100); };
   const hunt = () => {
     if (coop.ents.size > 3) return '';
     let b = null, bd = 1e9;
@@ -374,8 +377,24 @@ export function createFps(ctx) {
       const dx = t.x - e.x, dz = t.z - e.z, d = t.d || 0.01;
       const see = los(e.x, e.z, t.x, t.z);
       e.r = Math.atan2(dx, dz);
-      const R = sh().ph || 0, T = TYPES[e.st] || TYPES[0], speed = e.k === 'boss' ? 2.4 : (3 + R * 0.15) * T.sp;
+      const R = sh().ph || 0, T = TYPES[e.st] || TYPES[0], speed = e.k === 'boss' ? (e.sum === 2 ? 3.8 : 2.6) : (3 + R * 0.15) * T.sp;
       const ox = e.x, oz = e.z;
+      if (e.k === 'boss') {
+        // Head Maid: calls her mods at 66% and 33%, then goes live and enrages
+        const stg = e.hp < e.mhp * 0.33 ? 2 : e.hp < e.mhp * 0.66 ? 1 : 0;
+        if (stg > (e.sum || 0)) {
+          e.sum = stg; sh().bp = [e.id, stg];
+          for (let i = 0; i < 3 + stg; i++) coop.spawn('short', e.x + rand(-3, 3), e.z + rand(-3, 3), Math.round(86 * TYPES[i % 2 ? 1 : 3].hp), { st: i % 2 ? 1 : 3, cd: rand(1, 2), raid: 0, flank: i % 2 ? 1 : -1 });
+        }
+        // ban hammer: a one-second laser warning, then a heavy shot unless you break line of sight
+        if (e.wind > 0) {
+          e.wind -= dt;
+          if (e.wind <= 0) { e.bt = e.sum === 2 ? 3.2 : 5.5; fire(e, t, los(e.x, e.z, t.x, t.z) ? 34 : 0); }
+          continue;
+        }
+        e.bt = (e.bt ?? 5) - dt;
+        if (e.bt <= 0 && see && d < 44) { e.wind = 1; coop.emit('elaser', { id: e.id, to: t.id }); continue; }
+      }
       if (e.k !== 'boss' && e.st && roleTick(e, t, dt, d, dx, dz, see, speed, R)) {
         collide(e, 0.45, boxes);
         if (e.moving && !(e.stuck > 0) && Math.hypot(e.x - ox, e.z - oz) < speed * dt * 0.3) { const side = Math.random() < 0.5 ? 1 : -1; e.stuck = rand(0.6, 1.4); e.sx = (-dz / d) * side; e.sz = (dx / d) * side; }
@@ -396,7 +415,7 @@ export function createFps(ctx) {
       }
       e.cd -= dt;
       if (see && d < 34 && e.cd <= 0) {
-        e.cd = e.k === 'boss' ? 0.5 : rand(1.3, 2.2) - R * 0.12;
+        e.cd = e.k === 'boss' ? (e.sum === 2 ? 0.32 : 0.5) : rand(1.3, 2.2) - R * 0.12;
         const hit = Math.random() < clamp(0.4 + R * 0.025 - d * 0.012, 0.12, 0.5);
         coop.emit('eshot', { id: e.id, x: t.x, z: t.z });
         if (hit) coop.emit('dmg', { to: t.id, d: e.k === 'boss' ? 9 : 5 + Math.round(R * 0.5), by: e.id });
@@ -431,7 +450,7 @@ export function createFps(ctx) {
       const d = tg.hs ? G.hs : G.dmg;
       coop.hit(tg.e.id, d, { n: ctx.name });
       fx.text(tg.hs ? `HEADSHOT ${d}` : `${d}`, end.x, end.y + 0.3, end.z, tg.hs ? '#ff5544' : '#fff', 0.35);
-      sfx.hit(); $('hitm').style.opacity = 1; setTimeout(() => { $('hitm').style.opacity = 0; }, 90);
+      sfx.hit(); mark(tg.hs ? 1 : 0);
     } else fx.burst(end.x, end.y, end.z, 0xc9a66b, 3, 2, 0.06);
     pitchKick = G.kick;
   }
@@ -528,10 +547,16 @@ export function createFps(ctx) {
     if (!buying && readySet.size) readySet.clear();
     if (!buying && left > 0 && left <= 2 && (lastT += dt) > 1.2) { lastT = 0; for (const e of coop.ents.values()) { fx.beam(new THREE.Vector3(e.x, 0, e.z), new THREE.Vector3(e.x, 40, e.z), 0xff4a8a, 1.1, 0.12); } }
     slbl.material.opacity = mh < 35 ? 0.6 + 0.4 * Math.sin(performance.now() / 90) : 1;
+    let bossBar = '';
+    for (const e of coop.ents.values()) if (e.k === 'boss') bossBar = `<div style="margin:5px auto 0;width:min(300px,70vw);height:9px;border:1px solid #fff8;border-radius:5px;overflow:hidden;background:#0008"><i style="display:block;height:100%;width:${Math.max(0, (e.hp / e.mhp) * 100).toFixed(0)}%;background:linear-gradient(90deg,#ff4a8a,#ffe14a)"></i></div><small>👑 HEAD MAID</small>`;
+    if (s.bp && bpSeen !== s.bp.join(':')) {
+      bpSeen = s.bp.join(':');
+      if (coop.ents.has(s.bp[0])) { ui.banner(s.bp[1] === 2 ? '🔴 THE HEAD MAID IS LIVE<small>Enraged: faster, and the ban hammer comes quicker. Finish her!</small>' : '👑 THE HEAD MAID CALLED HER MODS<small>Break line of sight when her laser locks on.</small>', 2400); sfx.boom(); ui.shake(8); }
+    }
     $('obj').innerHTML = !coop.ready ? 'Syncing with squad…'
       : s.ph >= ROUNDS ? 'Counter-Stags win'
         : buying ? `BUY TIME — Round ${s.ph + 1}/${ROUNDS} in 0:${String(Math.max(0, Math.ceil(s.bt || 0))).padStart(2, '0')}<small>${isTouch ? 'Tap $' : 'Press B'} to buy weapons and armor · ${readySet.has(net.id) ? 'READY ✔ waiting for squad' : isTouch ? '<b id="rdy" style="pointer-events:auto;color:#7dff9a;padding:6px 10px;border:1px solid #7dff9a;border-radius:6px;display:inline-block;margin-top:4px">TAP WHEN READY ▶</b>' : '<b style="color:#7dff9a">ENTER</b> when ready'}</small>`
-          : `Round ${s.ph + 1}/${ROUNDS} — Maids left: ${left}${hunt()}<small>🥤 Slurpee machine <b style="color:${mh > 60 ? '#7fe8ff' : mh > 30 ? '#ffd54a' : '#f66'}">${mh}%</b> · ${1 + coop.avatars.size} defender${coop.avatars.size ? 's' : ''}</small>`;
+          : `Round ${s.ph + 1}/${ROUNDS} — Maids left: ${left}${hunt()}${bossBar}<small>🥤 Slurpee machine <b style="color:${mh > 60 ? '#7fe8ff' : mh > 30 ? '#ffd54a' : '#f66'}">${mh}%</b> · ${1 + coop.avatars.size} defender${coop.avatars.size ? 's' : ''}</small>`;
     $('hp').textContent = Math.ceil(me.hp);
     $('ammo').textContent = me.reload > 0 ? '--' : me.ammo;
     $('money').textContent = '$' + me.money; $('arm').textContent = Math.ceil(me.armor); $('nades').textContent = me.nades; $('gname').textContent = GUNS[me.gun].name;

@@ -186,6 +186,7 @@ function createArpg(ctx, cfg) {
       }
     },
     hostTick,
+    onHit(e, m) { const mine = m.f === net.id; if (mine || Math.hypot(e.x - me.x, e.z - me.z) < 30) fx.text(`${m.d >= 999 ? 'SPLAT' : m.d}`, e.x + rand(-0.4, 0.4), (cfg.kinds[e.k].height || 2) + 0.6, e.z, mine ? '#ffe14a' : '#ddd', mine ? 0.42 : 0.3); },
     adopt: (e) => { const kd = cfg.kinds[e.k]; e.cd = rand(0.3, 1); e.aoeT = 3; e.stT = 0; e.aggro ??= e.hp < e.mhp || kd.boss ? 1 : 0; if (kd.aoe) e.sum = e.hp < e.mhp * 0.33 ? 2 : e.hp < e.mhp * 0.66 ? 1 : 0; },
   });
   const sh = () => coop.shared;
@@ -211,6 +212,7 @@ function createArpg(ctx, cfg) {
   function hurt(d) {
     if (me.dead > 0 || won) return;
     if (me.iframe > 0) { fx.text('Evaded', me.x, 2.6, me.z, '#9ad8ff', 0.4); return; }
+    ui.shake(Math.min(10, 3 + d * 0.3));
     if (me.casting && wow) me.casting.t = Math.min(me.casting.total, me.casting.t + 0.3);
     if (me.mt) d *= 0.6;
     d *= (me.cls?.take ?? 1) * up.take;
