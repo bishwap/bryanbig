@@ -239,7 +239,7 @@ export function createFps(ctx) {
       sfx.kill(); mark(2); me.kills++; pay(m.k === 'boss' ? 1500 : (TYPES[m.st] || TYPES[0]).pay, 'kill'); }
     },
     hostTick,
-    adopt: (e) => { if (e.k === 'boss') { e.sum = e.hp < e.mhp * 0.33 ? 2 : e.hp < e.mhp * 0.66 ? 1 : 0; e.bt = 4; } e.cd = rand(1, 2.5); e.flank ??= e.id % 2 ? 1 : -1; e.raid ??= 0; e.wind = 0; e.stuck = 0; },
+    adopt: (e) => { if (e.k === 'boss') { e.sum = Math.max(coop.shared.bp?.[0] === e.id ? coop.shared.bp[1] : 0, e.hp < e.mhp * 0.33 ? 2 : e.hp < e.mhp * 0.66 ? 1 : 0); e.bt = 4; } e.cd = rand(1, 2.5); e.flank ??= e.id % 2 ? 1 : -1; e.raid ??= 0; e.wind = 0; e.stuck = 0; },
   });
   const sh = () => coop.shared;
 
@@ -335,9 +335,9 @@ export function createFps(ctx) {
     return true;
   }
   // compass to the nearest straggler, so the last maid is never a hunt
-  let bpSeen = '', markT = 0;
+  let bpSeen = '', markT = 0, markK = 0;
   // hit marker: white on a hit, larger on a headshot, red and largest on a kill
-  const mark = (k) => { const h = $('hitm'); if (!h) return; h.style.opacity = 1; h.style.transform = `scale(${[1, 1.35, 1.8][k]})`; h.style.filter = k === 2 ? 'drop-shadow(0 0 3px #f00) sepia(1) saturate(30) hue-rotate(-50deg)' : ''; clearTimeout(markT); markT = setTimeout(() => { h.style.opacity = 0; }, k === 2 ? 220 : 100); };
+  const mark = (k) => { const h = $('hitm'); if (!h) return; const nw = performance.now(); if (k < 2 && nw < markK) return; if (k === 2) markK = nw + 220; h.style.opacity = 1; h.style.transform = `scale(${[1, 1.35, 1.8][k]})`; h.style.filter = k === 2 ? 'drop-shadow(0 0 3px #f00) sepia(1) saturate(30) hue-rotate(-50deg)' : ''; clearTimeout(markT); markT = setTimeout(() => { h.style.opacity = 0; }, k === 2 ? 220 : 100); };
   const hunt = () => {
     if (coop.ents.size > 3) return '';
     let b = null, bd = 1e9;

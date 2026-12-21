@@ -300,7 +300,7 @@ export function createKart(ctx) {
   $('go').onclick = () => { if (ph === 'grid' || ph === 'done') net.emit('kstart', { n: ctx.name }); };
   const offs = [
     net.on('kstart', (m) => { if (ph === 'grid' || ph === 'done') { begin(4000); if (m.f !== net.id) ui.toast(`<b>${m.n}</b> started the race`); } }),
-    net.on('kfin', (m) => { if (m.f !== net.id) { finished.add(m.f); peerFin.set(m.f, { n: m.n, t: performance.now() - t0 }); ui.toast(`🏁 <b>${m.n}</b> finished P${m.p}`); } }),
+    net.on('kfin', (m) => { if (m.f !== net.id) { finished.add(m.f); peerFin.set(m.f, { n: m.n, t: m.t || performance.now() - t0, p: m.p }); ui.toast(`🏁 <b>${m.n}</b> finished P${m.p}`); } }),
   ];
 
   // ----- glee club -----
@@ -404,9 +404,10 @@ export function createKart(ctx) {
       // podium: finishers by time, then whoever is still climbing by distance
       f.bt = 0.5;
       const tm = (ms) => `${Math.floor(ms / 60000)}:${(ms / 1000 % 60).toFixed(1).padStart(4, '0')}`;
-      const rows = [{ n: ctx.name, t: me.fin - t0, me: 1 }, ...ais.map((a) => ({ n: a.n, t: a.fin ? a.fin - t0 : 0, d: a.d })), ...[...peerFin.values()]]
-        .sort((a, b) => (a.t && b.t ? a.t - b.t : a.t ? -1 : b.t ? 1 : b.d - a.d));
-      $('podium').innerHTML = rows.slice(0, 6).map((r, i) => `<div${r.me ? ' class="me"' : ''}><span>${['🥇', '🥈', '🥉'][i] || i + 1} ${esc(r.n)}</span><b>${r.t ? tm(r.t) : 'still climbing'}</b></div>`).join('');
+      // each player races their own rivals, so humans are listed with the place they earned, then this client's rivals
+      const squad = [{ n: ctx.name, t: me.fin - t0, p: placed, me: 1 }, ...peerFin.values()].sort((a, b) => a.t - b.t);
+      const riv = ais.map((a) => ({ n: a.n, t: a.fin ? a.fin - t0 : 0, d: a.d })).sort((a, b) => (a.t && b.t ? a.t - b.t : a.t ? -1 : b.t ? 1 : b.d - a.d));
+      $('podium').innerHTML = [...squad, ...riv].slice(0, 6).map((r) => `<div${r.me ? ' class="me"' : ''}><span>${r.p ? `${['🥇', '🥈', '🥉'][r.p - 1] || '🏁'} P${r.p} ` : '· '}${esc(r.n)}</span><b>${r.t ? tm(r.t) : 'still climbing'}</b></div>`).join('');
       $('podium').classList.add('on');
     }
     if (f.t > 8 && !f.won) { f.won = true; if (alive) ctx.win(); }
@@ -567,7 +568,7 @@ export function createKart(ctx) {
       me.fin = now; ph = 'done';
       const aiAhead = ais.filter((a) => a.fin).length;
       placed = aiAhead + 1 + finished.size;
-      net.emit('kfin', { n: ctx.name, p: placed });
+      net.emit('kfin', { n: ctx.name, p: placed, t: Math.round(me.fin - t0) });
       if (aiAhead <= RIVALS.length - NEED) {
         done = true; ui.toast(`🏁 <b>P${placed}</b> · you reached the tip`); finale = { t: 0 }; sfx.win();
       } else {
