@@ -337,7 +337,7 @@ export function createFps(ctx) {
   // compass to the nearest straggler, so the last maid is never a hunt
   let bpSeen = '', markT = 0, markK = 0;
   // hit marker: white on a hit, larger on a headshot, red and largest on a kill
-  const mark = (k) => { const h = $('hitm'); if (!h) return; const nw = performance.now(); if (k < 2 && nw < markK) return; if (k === 2) markK = nw + 220; h.style.opacity = 1; h.style.transform = `scale(${[1, 1.35, 1.8][k]})`; h.style.filter = k === 2 ? 'drop-shadow(0 0 3px #f00) sepia(1) saturate(30) hue-rotate(-50deg)' : ''; clearTimeout(markT); markT = setTimeout(() => { h.style.opacity = 0; }, k === 2 ? 220 : 100); };
+  const mark = (k) => { const h = $('hitm'); if (!h) return; const nw = performance.now(); if (k < 2 && nw < markK) return; if (k === 2) markK = nw + 220; h.style.opacity = 1; h.style.transform = `scale(${[1, 1.35, 1.8][k]})`; h.style.setProperty('--hc', k === 2 ? '#ff2a2a' : '#fff'); h.style.filter = k === 2 ? 'drop-shadow(0 0 3px #f00)' : ''; clearTimeout(markT); markT = setTimeout(() => { h.style.opacity = 0; }, k === 2 ? 220 : 100); };
   const hunt = () => {
     if (coop.ents.size > 3) return '';
     let b = null, bd = 1e9;

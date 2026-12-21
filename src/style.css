@@ -87,7 +87,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .cs .cross:before,.cs .cross:after{content:"";position:absolute;background:#3f3;box-shadow:0 0 2px #000}
 .cs .cross:before{left:10px;top:0;width:2px;height:22px;clip-path:polygon(0 0,100% 0,100% 32%,0 32%,0 68%,100% 68%,100% 100%,0 100%)}
 .cs .cross:after{top:10px;left:0;height:2px;width:22px;clip-path:polygon(0 0,32% 0,32% 100%,0 100%,68% 100%,68% 0,100% 0,100% 100%)}
-.cs .hitm{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;opacity:0;background:linear-gradient(45deg,transparent 46%,#fff 46%,#fff 54%,transparent 54%),linear-gradient(-45deg,transparent 46%,#fff 46%,#fff 54%,transparent 54%)}
+.cs .hitm{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;opacity:0;background:linear-gradient(45deg,transparent 46%,var(--hc,#fff) 46%,var(--hc,#fff) 54%,transparent 54%),linear-gradient(-45deg,transparent 46%,var(--hc,#fff) 46%,var(--hc,#fff) 54%,transparent 54%)}
 .cs .bl{position:absolute;left:calc(14px + env(safe-area-inset-left));bottom:10px;font-size:30px;font-weight:700}
 .cs .br{position:absolute;right:calc(14px + env(safe-area-inset-right));bottom:10px;font-size:30px;font-weight:700;text-align:right}
 .touchdev .cs .bl{bottom:auto;top:calc(44px + env(safe-area-inset-top));font-size:17px;display:flex;gap:10px;align-items:baseline}.touchdev .cs .bl small,.touchdev .cs .br small{display:none}.touchdev .cs .br{bottom:calc(6px + env(safe-area-inset-bottom));right:auto;left:50%;transform:translateX(-50%);font-size:18px;text-align:center;white-space:nowrap}
