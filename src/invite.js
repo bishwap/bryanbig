@@ -18,6 +18,6 @@ export const INVITE = {
   },
   itinerary: {
     title: 'THE ITINERARY',
-    lines: ['[Itinerary to be confirmed]'],
+    lines: ['Dean will send the itinerary closer to the dates.', 'Until then: turn up, bring the gear, follow orders.'],
   },
 };
