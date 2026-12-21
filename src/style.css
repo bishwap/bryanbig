@@ -251,3 +251,5 @@ body:has(#banner.on) .prompt{opacity:0}
 .touchdev .rpg .upick.open{top:50%;transform:translate(-50%,-50%);width:min(500px,94vw);background:#0c0a06e8;border:1px solid #ffe14a88;border-radius:12px;padding:10px 8px;z-index:20}
 .touchdev .rpg .upick.open button[data-i]{min-height:76px;padding:8px 4px}
 .rpg .upick .later{display:block;width:auto;min-height:44px;margin:8px auto 0;padding:6px 22px;background:none;border-color:#fff5;color:#fffc;font:600 12px system-ui;animation:none}
+.touchdev:has(.rpg) #toasts{padding-top:calc(118px + env(safe-area-inset-top))}
+@media (max-height:500px){.touchdev:has(.rpg) #toasts{padding-top:54px}.touchdev:has(.rpg) .toast{max-width:34vw}}
