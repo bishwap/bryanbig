@@ -85,14 +85,18 @@ function createArpg(ctx, cfg) {
     ...(wow ? [{ i: '☀️', n: 'Solar Panels', d: `Slowly recharge ${cfg.manaName || 'mana'} for free`, f: () => { up.regen += 2.5; } }, { i: '💉', n: 'Insulin Pump', d: `Moves cost 20% less ${cfg.manaName || 'mana'}`, f: () => { up.cost *= 0.8; } }]
       : [{ i: '🍎', n: 'Anti-Apple Rage', d: '+25% damage to bosses and elites', f: () => { up.rage = (up.rage || 0) + 0.25; } }]),
   ];
-  let upPending = 0, upOffer = null; const upTaken = [];
+  let upPending = 0, upOffer = null, upOpen = false; const upTaken = [];
   function showUps() {
     const el = $('upick');
-    if (!upPending) { el.style.display = 'none'; upOffer = null; return; }
+    if (!upPending) { el.style.display = 'none'; upOffer = null; upOpen = false; return; }
     if (!upOffer) upOffer = [...UPS].sort(() => Math.random() - 0.5).slice(0, 3);
-    el.innerHTML = `<h3>LEVEL UP: pick an upgrade${upPending > 1 ? ` (${upPending})` : ''}</h3>` + upOffer.map((u, i) => `<button data-i="${i}"><span>${u.i}</span><b>${isTouch ? '' : i + 7 + ' · '}${u.n}</b><small>${u.d}</small></button>`).join('');
+    el.classList.toggle('open', upOpen);
+    // phones: a small chip until tapped, so the cards never cover the fight
+    if (isTouch && !upOpen) { el.innerHTML = `<button class="chip">⬆ LEVEL UP${upPending > 1 ? ` ×${upPending}` : ''} · tap to pick</button>`; el.style.display = 'block'; el.firstChild.onclick = () => { upOpen = true; showUps(); }; return; }
+    el.innerHTML = `<h3>LEVEL UP: pick an upgrade${upPending > 1 ? ` (${upPending})` : ''}</h3>` + upOffer.map((u, i) => `<button data-i="${i}"><span>${u.i}</span><b>${isTouch ? '' : i + 7 + ' · '}${u.n}</b><small>${u.d}</small></button>`).join('') + (isTouch ? '<button class="later">Later</button>' : '');
     el.style.display = 'block'; if (document.pointerLockElement) document.exitPointerLock();
-    el.querySelectorAll('button').forEach((b) => { b.onclick = () => takeUp(+b.dataset.i); });
+    el.querySelectorAll('button[data-i]').forEach((b) => { b.onclick = () => takeUp(+b.dataset.i); });
+    if (isTouch) el.querySelector('.later').onclick = () => { upOpen = false; showUps(); };
   }
   function takeUp(i) {
     if (!upOffer?.[i]) return; const u = upOffer[i]; u.f(); upTaken.push(u.i); upPending--; upOffer = null; sfx.pickup();
@@ -115,9 +119,9 @@ function createArpg(ctx, cfg) {
   function gainXp(n) {
     me.xp += n;
     while (me.xp >= 120) {
-      me.xp -= 120; me.lvl++; me.bonus += 0.06; upPending++; showUps(); me.hp = 100; me.mana = 100; sfx.win();
+      me.xp -= 120; me.lvl++; me.bonus += 0.1; upPending++; showUps(); me.hp = 100; me.mana = 100; sfx.win();
       fx.text(wow ? `DING! Level ${me.lvl}` : `LEVEL ${me.lvl}`, me.x, 3.2, me.z, '#ffe14a', 0.8); fx.ring(me.x, me.z, 4, 0xffe14a, 0.5); fx.burst(me.x, 1, me.z, 0xffe14a, 30, 7, 0.16);
-      ui.toast(wow ? `<b>DING!</b> You are now level ${me.lvl} (+6% damage)` : `<b>LEVEL UP</b> — level ${me.lvl}, +1 skill point (+6% damage)`);
+      ui.toast(wow ? `<b>DING!</b> You are now level ${me.lvl} (+10% damage)` : `<b>LEVEL UP</b> — level ${me.lvl}, +1 skill point (+10% damage)`);
       chat(`<span style="color:#40ff40">[Guild] Linus: grats ${ctx.name}!</span>`);
     }
   }
@@ -402,7 +406,7 @@ function createArpg(ctx, cfg) {
     if (me.dead > 0) {
       me.dead -= dt;
       $('dead').style.display = 'flex'; $('dead').innerHTML = `${cfg.deathText}<br>Resurrecting in ${Math.ceil(me.dead)}…`;
-      if (me.dead <= 0) { const rs = cfg.respawn?.(s.ph) || cfg.spawn; me.hp = 100; me.x = rs[0]; me.z = rs[1]; $('dead').style.display = 'none'; }
+      if (me.dead <= 0) { const rs = cfg.respawn?.(s.ph) || cfg.spawn; me.hp = 100; me.x = rs[0]; me.z = rs[1]; me.iframe = 2; $('dead').style.display = 'none'; }
     } else {
       const frozen = cfg.classes && !me.cls;
       if (frozen && document.pointerLockElement) document.exitPointerLock();
@@ -470,7 +474,7 @@ function createArpg(ctx, cfg) {
       if (me.dead > 0) me.casting = null;
       else if (me.casting.t <= 0) { const ci = me.casting.i; me.casting = null; useAbility(ci, true); }
     }
-    if (cfg.classes && isTouch) { const pk = !me.cls; if (pk !== me._pk) { me._pk = pk; input.showButtons(!pk); } }
+    if (isTouch) { const pk = (cfg.classes && !me.cls) || upOpen; if (pk !== me._pk) { me._pk = pk; input.showButtons(!pk); } }
     if (upOffer) { const busy = (cfg.classes && !me.cls) || dialogT > 0 || rollT > 0; $('upick').style.display = busy ? 'none' : 'block'; }
     const cb = $('cast'); cb.style.display = me.casting ? 'block' : 'none';
     if (me.casting) { cb.firstChild.style.width = (1 - me.casting.t / me.casting.total) * 100 + '%'; cb.lastChild.textContent = abil[me.casting.i].name; }
@@ -640,9 +644,9 @@ export function createWow(ctx) {
     zoneAt: (z) => (z > -60 ? 'Tapioca Fields' : z > -160 ? 'The Great Wall' : 'Gates of China'),
     respawn: (ph) => (ph < 3 ? [0, 12] : ph < 5 ? [0, -68] : [0, -168]),
     classes: [
-      { icon: '🛡️', name: 'Tofu Tank', color: 0x8a8f98, take: 0.55, dmg: 0.9, taunt: true, desc: 'Takes 45% less damage. Nova taunts. Class move: Cybertruck Charge.', sig: { icon: '🛻', name: 'Cybertruck Charge', type: 'charge', dmg: 55, cd: 8, range: 20, r: 5, color: 0xb9bec4, mana: 18, shout: 'BULLETPROOF!' } },
+      { icon: '🛡️', name: 'Tofu Tank', color: 0x8a8f98, take: 0.55, dmg: 0.9, taunt: true, desc: 'Takes 45% less damage. Nova taunts. Class move: Cybertruck Charge.', sig: { icon: '🛻', name: 'Cybertruck Charge', type: 'charge', dmg: 110, cd: 8, range: 20, r: 5, color: 0xb9bec4, mana: 18, shout: 'BULLETPROOF!' } },
       { icon: '💚', name: 'Boba Priest', color: 0xf2e6c8, heal: 1.6, dmg: 0.85, desc: 'Heals 60% stronger and heal allies. Class move: Hotpot Circle.', sig: { icon: '🍲', name: 'Hotpot Circle (heals allies, scalds enemies)', type: 'zone', dmg: 60, amt: 9, dur: 7, cd: 14, r: 6, color: 0xff6a2a, mana: 22, shout: 'HOTPOT TIME' } },
-      { icon: '🔮', name: 'Insulin Mage', color: 0x6a3fb8, dmg: 1.35, take: 1.15, desc: '+35% damage, a bit squishy. Class move: Solar Flare chain lightning.', sig: { icon: '☀️', name: 'Solar Flare', type: 'chain', dmg: 48, hops: 5, cd: 7, range: 20, color: 0xffe14a, mana: 20, shout: 'POWERED BY SOLAR' } },
+      { icon: '🔮', name: 'Insulin Mage', color: 0x6a3fb8, dmg: 1.35, take: 1.15, desc: '+35% damage, a bit squishy. Class move: Solar Flare chain lightning.', sig: { icon: '☀️', name: 'Solar Flare', type: 'chain', dmg: 95, hops: 5, cd: 7, range: 20, color: 0xffe14a, mana: 20, shout: 'POWERED BY SOLAR' } },
     ],
     mount: { ph: 4, make: cybertruck },
     loot: ['[Tapioca Pearl]', '[LTT Screwdriver]', '[Dropped RTX 5090]', '[Brown Sugar Syrup]', '[Thermal Paste]', '[Slightly Used Water Bottle]', '[Wide Straw of Power]', '[Fortune Cookie]', '[Counterfeit AirPods]'],
@@ -764,9 +768,9 @@ export function createWow(ctx) {
     },
     abilities: [
       { icon: '🧋', name: 'Boba Bolt', type: 'bolt', dmg: 19, cd: 0.42, range: 19, color: 0x9a5a2a, mana: 0 },
-      { icon: '💥', name: 'Thermal Paste Nova', type: 'nova', dmg: 32, cd: 6, r: 6.5, color: 0xc0c8d0, mana: 15, unlock: 3 },
+      { icon: '💥', name: 'Thermal Paste Nova', type: 'nova', dmg: 70, cd: 6, r: 6.5, color: 0xc0c8d0, mana: 15, unlock: 3 },
       { icon: '🥤', name: 'Chug Boba (heals, burns insulin)', type: 'heal', amt: 45, cd: 10, shout: '+45 sugar rush', mana: 25 },
-      { icon: '📦', name: 'Drop Tip', type: 'big', dmg: 115, cd: 13, range: 22, color: 0xf2601c, shout: 'LINUS DROPPED IT', mana: 35, unlock: 5 },
+      { icon: '📦', name: 'Drop Tip', type: 'big', dmg: 260, cd: 13, range: 22, color: 0xf2601c, shout: 'LINUS DROPPED IT', mana: 35, unlock: 5 },
     ],
     phases: [
       { text: () => '❗ Speak with Linus', at: [3.5, -4], talk: { npc: 0, say: 'Welcome to Bobacraft! Bryan\'s packing list is locked behind the <i>Gates of China</i>, way up north. Spells here run on <i>insulin</i>, and boba burns through it. The Scam Callers up the path are carrying vials. <i>Recover 8 Insulin Vials</i> and I\'ll get the Sugar Gate opened.' } },
@@ -949,11 +953,11 @@ export function createDiablo(ctx) {
     },
     abilities: [
       { icon: '📎', name: 'Stapler Shot', type: 'bolt', dmg: 21, cd: 0.4, range: 15, color: 0xd5121a },
-      { icon: '🌪️', name: 'Swivel Chair Whirlwind', type: 'nova', dmg: 36, cd: 5, r: 5.8, color: 0xd0d8e0 },
+      { icon: '🌪️', name: 'Swivel Chair Whirlwind', type: 'nova', dmg: 75, cd: 5, r: 5.8, color: 0xd0d8e0 },
       { icon: '☕', name: 'Flat White', type: 'heal', amt: 50, cd: 12, shout: '+50 caffeine' },
-      { icon: '📧', name: 'Reply All', type: 'big', dmg: 125, cd: 12, range: 18, color: 0x4ab8ff, shout: 'PER MY LAST EMAIL' },
+      { icon: '📧', name: 'Reply All', type: 'big', dmg: 280, cd: 12, range: 18, color: 0x4ab8ff, shout: 'PER MY LAST EMAIL' },
     ],
-    sig: { icon: '🎾', name: 'Tennis Serve (pierces everything in a line)', type: 'line', dmg: 70, cd: 6, range: 20, color: 0xc8ff3a, shout: 'ACE!' },
+    sig: { icon: '🎾', name: 'Tennis Serve (pierces everything in a line)', type: 'line', dmg: 150, cd: 6, range: 20, color: 0xc8ff3a, shout: 'ACE!' },
     phases: [
       { text: (a) => `Reception: get past the Unpaid Interns ${Math.min(9, a.kills)}/9`, at: [0, -14],
         enter: (a) => a.pack('intern', 10, 0, -14, 7), done: (a) => a.kills >= 9 },

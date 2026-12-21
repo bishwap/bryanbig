@@ -242,3 +242,11 @@ body:has(#banner.on) .prompt{opacity:0}
 .touchdev #rdy{padding:13px 16px!important}
 .touchdev .cs .buy button{min-height:44px;margin:3px 0}
 .touchdev .rpg .roll button{min-height:44px;padding:10px 18px}
+
+/* phone level-up: chip, then a centred picker */
+.touchdev .rpg .ups{top:calc(146px + env(safe-area-inset-top))}
+.touchdev .rpg .upick:not(.open){width:auto;top:calc(112px + env(safe-area-inset-top))}
+.rpg .upick .chip{display:block;width:auto;min-height:44px;margin:0;padding:8px 16px;border-radius:22px;font:700 13px system-ui;color:#ffe14a;text-align:center;white-space:nowrap;animation:pop .35s cubic-bezier(.2,1.6,.4,1)}
+.touchdev .rpg .upick.open{top:50%;transform:translate(-50%,-50%);width:min(500px,94vw);background:#0c0a06e8;border:1px solid #ffe14a88;border-radius:12px;padding:10px 8px;z-index:20}
+.touchdev .rpg .upick.open button[data-i]{min-height:76px;padding:8px 4px}
+.rpg .upick .later{display:block;width:auto;min-height:44px;margin:8px auto 0;padding:6px 22px;background:none;border-color:#fff5;color:#fffc;font:600 12px system-ui;animation:none}

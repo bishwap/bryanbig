@@ -27,8 +27,8 @@ const LINES = {
   ],
   hit: ['Get rekt!', 'Ez clap', 'Sit down, noob', 'Uninstall pls', 'Cry about it~', 'L + ratio', 'Diff.', 'That\'s going in the montage', 'Report me, I dare you'],
   hurt: ['Ow! Stream sniper!', 'Hacker!! Reported!', 'Hey! Not the face cam!', 'Rude!!', 'Chat, ban him!', 'My K/D!!', 'You hit a girl?!'],
-  die: ['rage quit', 'lagging!!', 'reported', 'kyaa~', 'ending stream', 'my ping!!', 'alt+F4', 'mods?!', 'unsubbed', 'I was AFK!', 'GG no re'],
-  frag: ['GG EZ', 'Clipped and uploaded~', 'Thanks for the content!', 'Get good, senpai', 'Back to the lobby, nerd', 'Chat: L L L L'],
+  die: ['UwU~', 'Onii-chan~!', 'Onii-chan, no~!', 'U-uwu...', 'Kyaa~!', 'Yamete, onii-chan~!', 'B-baka!', 'Nyaa~...', 'Senpai noticed me...', 'OwO?!'],
+  frag: ['UwU~ get rekt, onii-chan', 'Ara ara~', 'Nya nya~ too slow', 'GG EZ', 'Clipped and uploaded~', 'Thanks for the content!', 'Get good, senpai', 'Back to the lobby, nerd', 'Chat: L L L L'],
   boss: ['I am the Head Maid. Bow.', 'Welcome home, MASTER.', 'Banned from my server!', 'I have 2 million followers', 'The Slurpees are MINE', 'Mods, get him!'],
 };
 const pick = (a) => a[(Math.random() * a.length) | 0];
@@ -236,7 +236,7 @@ export function createFps(ctx) {
     animEnemy(e, dt) { lodAnime(e.obj, Math.hypot(e.x - me.x, e.z - me.z) > (me.scoped ? 60 : 14)); e.aimT = Math.max(0, (e.aimT || 0) - dt); if (!animAnime(e.obj, dt, { moving: e.moving, aim: e.aimT > 0 || !e.moving ? 1 : 0.35 })) animDude(e.obj.userData.fallback, dt, e.moving, 1); e.obj.scale.setScalar(esc(e) * (e.flash > 0 ? 1.12 : 1)); if (e.sayT > 0) e.sayT -= dt; if (e.flash > 0.2 && Math.random() < 0.02) say(e, pick(LINES.hurt)); },
     animAvatar(a, p, dt, moving) { animDude(a.obj, dt, moving, 1); },
     onDie(m) {
-      fx.burst(m.x, 1.2, m.z, 0xff7ab8, 18, 5); fx.text(pick(LINES.die), m.x, 2.2, m.z, '#ff9ad0', 0.5);
+      fx.burst(m.x, 1.2, m.z, 0xff7ab8, 18, 5); fx.text('💗', m.x + rand(-0.5, 0.5), 1.6, m.z + rand(-0.5, 0.5), '#ff7ab8', 0.5); fx.text(pick(LINES.die), m.x, 2.3, m.z, '#ff9ad0', 0.75);
       ui.toast(`<b>${m.n || '?'}</b> ︻╦╤─ ${m.k === 'boss' ? 'Head Maid' : (TYPES[m.st] || TYPES[0]).tag.toLowerCase()}`);
       if (m.by === net.id) { const now = performance.now(); me.streak = now - (me.streakT || 0) < 4500 ? (me.streak || 1) + 1 : 1; me.streakT = now; if (me.streak >= 2) { const c = ['DOUBLE KILL', 'TRIPLE KILL', 'ULTRA KILL', 'RAMPAGE', 'BIG BRYAN ENERGY'][Math.min(4, me.streak - 2)]; ui.toast(`<b style="color:#ffe14a">${c}</b> · +$${me.streak * 100}`); pay(me.streak * 100, c.toLowerCase()); if (me.streak >= 3) sfx.go?.(); }
       sfx.kill(); mark(2); me.kills++; pay(m.k === 'boss' ? 1500 : (TYPES[m.st] || TYPES[0]).pay, 'kill'); }
@@ -247,7 +247,7 @@ export function createFps(ctx) {
   const sh = () => coop.shared;
 
   coop.on('dmg', (m) => {
-    if (m.to !== net.id || me.dead > 0 || won) return;
+    if (m.to !== net.id || me.dead > 0 || me.inv > 0 || won) return;
     const soak = Math.min(me.armor, m.d * 0.5); me.armor -= soak;
     me.hp -= m.d - soak; me.lastHurt = 0; sfx.hurt(); ui.shake(Math.min(10, 3 + m.d * 0.25));
     { const v = $('vig'); v.style.opacity = 0.7; setTimeout(() => { v.style.opacity = 0; }, 200); }
@@ -474,10 +474,11 @@ export function createFps(ctx) {
       me.yaw -= l.x * sens; me.pitch = clamp(me.pitch - l.y * sens, -1.45, 1.45);
     }
     $('help').style.display = input.locked ? 'none' : '';
+    if (me.inv > 0) me.inv -= dt;
     if (me.dead > 0) {
       me.dead -= dt;
-      $('dead').style.display = 'flex'; $('dead').innerHTML = `YOU GOT SHORTED<br>Respawning in ${Math.ceil(me.dead)}…`;
-      if (me.dead <= 0) { me.hp = 100; me.x = START.x + rand(-3, 3); me.z = START.z; me.yaw = Math.PI; me.ammo = GUNS[me.gun].mag; $('dead').style.display = 'none'; }
+      $('dead').style.display = 'flex'; $('dead').innerHTML = `UwU~ YOU DIED, ONII-CHAN<br>Respawning in ${Math.ceil(me.dead)}…`;
+      if (me.dead <= 0) { me.hp = 100; me.x = START.x + rand(-3, 3); me.z = START.z; me.yaw = Math.PI; me.ammo = GUNS[me.gun].mag; me.inv = 2; ui.toast('🛡️ Spawn shield: 2 seconds'); $('dead').style.display = 'none'; }
     } else {
       const m = input.move, sp = me.scoped ? 3.2 : me.gun === 'awp' ? 6.2 : 7.2;
       const fxv = -Math.sin(me.yaw), fzv = -Math.cos(me.yaw), rx = Math.cos(me.yaw), rz = -Math.sin(me.yaw);
