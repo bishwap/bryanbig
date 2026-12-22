@@ -21,7 +21,7 @@ export class Net {
   }
 
   join(room) {
-    this.room = room.toUpperCase().replace(/[^A-Z0-9]/g, '') || 'BUCKS';
+    this.room = room.toUpperCase().replace(/[^A-Z0-9]/g, '') || 'BBBD';
     this.base = `${PREFIX}/${this.room}`;
     this._connect();
     clearInterval(this._tick);

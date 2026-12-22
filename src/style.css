@@ -253,3 +253,4 @@ body:has(#banner.on) .prompt{opacity:0}
 .rpg .upick .later{display:block;width:auto;min-height:44px;margin:8px auto 0;padding:6px 22px;background:none;border-color:#fff5;color:#fffc;font:600 12px system-ui;animation:none}
 .touchdev:has(.rpg) #toasts{padding-top:calc(118px + env(safe-area-inset-top))}
 @media (max-height:500px){.touchdev:has(.rpg) #toasts{padding-top:54px}.touchdev:has(.rpg) .toast{max-width:34vw}}
+#toasts{z-index:30}

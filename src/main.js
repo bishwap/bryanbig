@@ -74,7 +74,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 // ---------- Title ----------
 function title() {
-  const room = new URLSearchParams(location.search).get('room') || 'BUCKS';
+  const room = new URLSearchParams(location.search).get('room') || 'BBBD';
   show(`<div class="menu">
     <p class="tag">You have been summoned</p>
     <h1 class="sr">Bryan's BIG Bucks</h1>
@@ -114,7 +114,7 @@ function hub() {
         <span class="num">${i + 1}</span>
         <div class="cap"><h3>${s.hook}</h3><p>${s.desc}</p>
         ${here.length ? `<span class="here">Playing now: ${here.join(', ')}</span>` : ''}
-        <span class="go">${done[s.id] ? '✓ Cleared' : locked ? '🔒 Locked' : 'Up next'}${DEV ? ' · DEV: click to jump' : ''}</span></div></div>`;
+        <span class="go">${locked ? '🔒 Locked: beat Stage ' + i + ' first' : (done[s.id] ? '✓ Cleared · ' : '') + '▶ Tap to play'}</span></div></div>`;
     }).join('');
     const peers = [...net.peers.values()];
     const roster = `<span>Squad <b>${esc(net.room)}</b> ${net.connected ? '' : '(connecting…)'}:</span><span class="chip"><b>${esc(store.name)}</b> (you)</span>` +
@@ -127,12 +127,15 @@ function hub() {
       <div class="roster">${roster}</div>
       <div class="hubbar"><button class="btn small ghost" id="share">Copy invite link</button>
       ${DEV ? '<button class="btn small ghost" id="devreset">DEV: reset progress</button><button class="btn small ghost" id="devall">DEV: unlock everything</button>' : ''}
-      ${Object.keys(done).length ? `<button class="btn small ghost" id="inv">${all ? '📜 Open the full invitation' : 'View unlocked intel'}</button>` : ''}</div></div>`);
+      <button class="btn small ghost" id="inv"${all ? '' : ' style="opacity:.45;filter:grayscale(1)"'}>${all ? '📜 Open the full invitation' : '🔒 Full invitation'}</button></div></div>`);
     screen.scrollTop = y;
     screen.querySelectorAll('.pv').forEach((c) => {
       const i = +c.dataset.i;
       c.onmouseenter = () => { open = i; };
-      c.onclick = () => { if (DEV && open === i) return startStage(STAGES[i]); open = i; screen.querySelectorAll('.pv').forEach((o) => o.classList.toggle('open', o === c)); };
+      c.onclick = () => {
+        const lock = !DEV && i > 0 && !store.done[STAGES[i - 1].id];
+        if (lock) ui.toast(`🔒 Beat Stage ${i} first`); else if (isTouch || c.classList.contains('open')) return startStage(STAGES[i]);
+        open = i; screen.querySelectorAll('.pv').forEach((o) => o.classList.toggle('open', o === c)); };
     });
     if ($('#go')) $('#go').onclick = () => startStage(next);
     $('#share').onclick = () => {
@@ -143,7 +146,7 @@ function hub() {
       $('#devreset').onclick = () => { localStorage.removeItem('bq_done'); render(); };
       $('#devall').onclick = () => { STAGES.forEach((x) => store.mark(x.id)); render(); };
     }
-    if ($('#inv')) $('#inv').onclick = () => { clearInterval(hubTimer); invitation(); };
+    $('#inv').onclick = () => { if (!STAGES.every((x) => store.done[x.id])) return ui.toast('🔒 Beat all four stages to unlock the invitation'); clearInterval(hubTimer); invitation(); };
   };
   render();
   clearInterval(hubTimer); hubTimer = setInterval(render, 2500);
