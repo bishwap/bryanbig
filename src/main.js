@@ -185,6 +185,7 @@ function freeGpu(...roots) {
 
 function endStage() {
   const old = stage;
+  if (old) freeGpu(old.scene, old.camera); // before dispose(), which detaches enemies and avatars
   stage?.dispose(); stage = null; gfx.setStage(null); stageDef = null;
   if (old) freeGpu(old.scene, old.camera);
   hud.innerHTML = ''; hud.className = ''; input.setButtons([]); input.lock(false);

@@ -239,7 +239,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 body:has(#banner.on) .prompt{opacity:0}
 /* touch targets: at least 44px */
 .touchdev #hud>.quit::after{content:'';position:absolute;inset:-8px}
-.touchdev #rdy{padding:13px 16px!important}
+.touchdev #rdy{padding:14px 16px!important}
 .touchdev .cs .buy button{min-height:44px;margin:3px 0}
 .touchdev .rpg .roll button{min-height:44px;padding:10px 18px}
 
