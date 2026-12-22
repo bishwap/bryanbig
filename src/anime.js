@@ -82,7 +82,7 @@ export function animeChar({ model = 'maid_a', height = 1.7, fallback = null, tin
       if (!o.isSkinnedMesh) return;
       for (const [key, col] of Object.entries(tint)) if (o.material.name.includes(key)) { o.material = o.material.clone(); o.material.color.set(col); own.push(o.material); }
     });
-    if (fallback) { g.remove(fallback); if (g.userData.keep) for (const k of g.userData.keep) g.add(k); }
+    if (fallback) { g.remove(fallback); if (g.userData.keep) for (const k of g.userData.keep) g.add(k); fallback.traverse((o) => { o.geometry?.dispose(); for (const x of [].concat(o.material || [])) x.dispose(); }); }
     g.add(m); g.userData.rig = rig; g.userData.model = m; g.userData.t = Math.random() * 6;
     dress?.(rig, m, 1 / s);
     // one mesh per bone and surface instead of one per frill
