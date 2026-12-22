@@ -300,7 +300,7 @@ export function createKart(ctx) {
   $('go').onclick = () => { if (ph === 'grid' || ph === 'done') net.emit('kstart', { n: ctx.name }); };
   const offs = [
     net.on('kstart', (m) => { if (ph === 'grid' || ph === 'done') { begin(4000); if (m.f !== net.id) ui.toast(`<b>${m.n}</b> started the race`); } }),
-    net.on('kfin', (m) => { if (m.f !== net.id) { finished.add(m.f); peerFin.set(m.f, { n: m.n, t: m.t || performance.now() - t0, p: m.p }); ui.toast(`🏁 <b>${m.n}</b> finished P${m.p}`); } }),
+    net.on('kfin', (m) => { if (m.f !== net.id) { finished.add(m.f); peerFin.set(m.f, { n: m.n, t: m.t || performance.now() - t0, p: m.p, id: m.f }); ui.toast(`🏁 <b>${m.n}</b> finished P${m.p}`); } }),
   ];
 
   // ----- glee club -----
@@ -405,7 +405,7 @@ export function createKart(ctx) {
       f.bt = 0.5;
       const tm = (ms) => `${Math.floor(ms / 60000)}:${(ms / 1000 % 60).toFixed(1).padStart(4, '0')}`;
       // each player races their own rivals, so humans are listed with the place they earned, then this client's rivals
-      const squad = [{ n: ctx.name, t: Math.round(me.fin - t0), p: placed, me: 1 }, ...peerFin.values()].sort((a, b) => a.t - b.t);
+      const squad = [{ n: ctx.name, t: Math.round(me.fin - t0), p: placed, me: 1, id: net.id }, ...peerFin.values()].sort((a, b) => a.t - b.t || (a.id < b.id ? -1 : 1));
       squad.forEach((r, k) => { r.p = k + 1; }); // humans are ranked against each other by time
       const riv = ais.map((a) => ({ n: a.n, t: a.fin ? a.fin - t0 : 0, d: a.d })).sort((a, b) => (a.t && b.t ? a.t - b.t : a.t ? -1 : b.t ? 1 : b.d - a.d));
       $('podium').innerHTML = [...squad, ...riv].slice(0, 6).map((r) => `<div${r.me ? ' class="me"' : ''}><span>${r.p ? `${['🥇', '🥈', '🥉'][r.p - 1] || '🏁'} P${r.p} ` : '· '}${esc(r.n)}</span><b>${r.t ? tm(r.t) : 'still climbing'}</b></div>`).join('');
