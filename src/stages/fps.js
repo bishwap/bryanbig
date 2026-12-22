@@ -236,7 +236,7 @@ export function createFps(ctx) {
     animEnemy(e, dt) { lodAnime(e.obj, Math.hypot(e.x - me.x, e.z - me.z) > (me.scoped ? 60 : 14)); e.aimT = Math.max(0, (e.aimT || 0) - dt); if (!animAnime(e.obj, dt, { moving: e.moving, aim: e.aimT > 0 || !e.moving ? 1 : 0.35 })) animDude(e.obj.userData.fallback, dt, e.moving, 1); e.obj.scale.setScalar(esc(e) * (e.flash > 0 ? 1.12 : 1)); if (e.sayT > 0) e.sayT -= dt; if (e.flash > 0.2 && Math.random() < 0.02) say(e, pick(LINES.hurt)); },
     animAvatar(a, p, dt, moving) { animDude(a.obj, dt, moving, 1); },
     onDie(m) {
-      fx.burst(m.x, 1.2, m.z, 0xff7ab8, 18, 5); fx.text('💗', m.x + rand(-0.5, 0.5), 1.6, m.z + rand(-0.5, 0.5), '#ff7ab8', 0.5); fx.text(pick(LINES.die), m.x, 2.3, m.z, '#ff9ad0', 0.75);
+      fx.burst(m.x, 1.2, m.z, 0xff7ab8, 18, 5); sfx.waifuDie(clamp(1.2 - Math.hypot(m.x - me.x, m.z - me.z) / 60, 0.35, 1)); fx.text('💗', m.x + rand(-0.5, 0.5), 1.6, m.z + rand(-0.5, 0.5), '#ff7ab8', 0.5); fx.text(pick(LINES.die), m.x, 2.3, m.z, '#ff9ad0', 0.75);
       ui.toast(`<b>${m.n || '?'}</b> ︻╦╤─ ${m.k === 'boss' ? 'Head Maid' : (TYPES[m.st] || TYPES[0]).tag.toLowerCase()}`);
       if (m.by === net.id) { const now = performance.now(); me.streak = now - (me.streakT || 0) < 4500 ? (me.streak || 1) + 1 : 1; me.streakT = now; if (me.streak >= 2) { const c = ['DOUBLE KILL', 'TRIPLE KILL', 'ULTRA KILL', 'RAMPAGE', 'BIG BRYAN ENERGY'][Math.min(4, me.streak - 2)]; ui.toast(`<b style="color:#ffe14a">${c}</b> · +$${me.streak * 100}`); pay(me.streak * 100, c.toLowerCase()); if (me.streak >= 3) sfx.go?.(); }
       sfx.kill(); mark(2); me.kills++; pay(m.k === 'boss' ? 1500 : (TYPES[m.st] || TYPES[0]).pay, 'kill'); }
@@ -245,6 +245,7 @@ export function createFps(ctx) {
     adopt: (e) => { if (e.k === 'boss') { e.sum = Math.max(coop.shared.bp?.[0] === e.id ? coop.shared.bp[1] : 0, e.hp < e.mhp * 0.33 ? 2 : e.hp < e.mhp * 0.66 ? 1 : 0); e.bt = 4; } e.cd = rand(1, 2.5); e.flank ??= e.id % 2 ? 1 : -1; e.raid ??= 0; e.wind = 0; e.stuck = 0; },
   });
   const sh = () => coop.shared;
+  sfx.waifuDie(0); // preload the death clip
 
   coop.on('dmg', (m) => {
     if (m.to !== net.id || me.dead > 0 || me.inv > 0 || won) return;

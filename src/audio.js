@@ -1,4 +1,6 @@
-// All sound is synthesised — no audio files.
+// All sound is synthesised, apart from the waifu death clip.
+import dieUrl from './assets/waifu-die.mp3';
+let dieBuf = null, dieReq = false, dieAt = 0;
 let ac, master, musicGain, musicTimer = null;
 
 export function initAudio() {
@@ -50,6 +52,15 @@ function gong() {
 }
 
 export const sfx = {
+  waifuDie(vol = 1) {
+    if (!ac) return;
+    if (!dieReq) { dieReq = true; fetch(dieUrl).then((r) => r.arrayBuffer()).then((b) => ac.decodeAudioData(b, (d) => { dieBuf = d; }, () => {})).catch(() => {}); }
+    if (!dieBuf || ac.currentTime - dieAt < 0.12) return;
+    dieAt = ac.currentTime;
+    const src = ac.createBufferSource(), g = ac.createGain();
+    src.buffer = dieBuf; src.playbackRate.value = 0.92 + Math.random() * 0.2; g.gain.value = 1.6 * vol;
+    src.connect(g); g.connect(master); src.start();
+  },
   shot(g) {
     if (g === 'ak') { noise(0.16, { vol: 0.42, freq: 1500 }); tone(120, 0.12, { type: 'sawtooth', vol: 0.24, slide: -70 }); }
     else if (g === 'aug') { noise(0.09, { vol: 0.34, freq: 3200 }); tone(260, 0.06, { type: 'square', vol: 0.14, slide: -150 }); }
