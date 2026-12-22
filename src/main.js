@@ -164,6 +164,9 @@ function startStage(def) {
   };
   stage = def.make(ctx);
   gfx.setStage(stage);
+  // objects taken out of the scene mid-stage (swapped cars, spent items, effects) still hold GPU buffers; free them on exit
+  const gone = stage.gone = new Set(), rm = stage.scene.remove;
+  stage.scene.remove = function (...o) { for (const x of o) gone.add(x); return rm.apply(this, o); };
   const q = document.createElement('button'); q.className = 'quit'; q.textContent = '✕ Lobby'; q.onclick = ctx.quit;
   hud.appendChild(q);
   if (DEV) {
@@ -178,6 +181,7 @@ function freeGpu(...roots) {
   const drop = (x) => { if (x && !seen.has(x)) { seen.add(x); x.dispose?.(); } };
   for (const r of roots) r?.traverse?.((o) => {
     drop(o.geometry); drop(o.skeleton);
+    if (o.isLight && o.shadow?.map) { o.shadow.dispose(); }
     for (const m of [].concat(o.material || [])) { for (const k in m) if (m[k]?.isTexture) drop(m[k]); drop(m); }
   });
   for (const r of roots) { if (r?.isScene) { drop(r.background?.isTexture && r.background); drop(r.environment); } }
@@ -187,7 +191,7 @@ function endStage() {
   const old = stage;
   if (old) freeGpu(old.scene, old.camera); // before dispose(), which detaches enemies and avatars
   stage?.dispose(); stage = null; gfx.setStage(null); stageDef = null;
-  if (old) freeGpu(old.scene, old.camera);
+  if (old) freeGpu(old.scene, old.camera, ...(old.gone || []));
   hud.innerHTML = ''; hud.className = ''; input.setButtons([]); input.lock(false);
   document.body.classList.remove('playing');
   $('#banner').classList.remove('on');

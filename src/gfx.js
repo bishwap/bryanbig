@@ -144,7 +144,7 @@ export class Gfx {
     };
     scene.add(mk());
     const tmp = new THREE.Scene(); tmp.add(mk());
-    scene.environment = this.pmrem.fromScene(tmp, 0, 0.1, 2000).texture; scene.environmentIntensity = envIntensity;
+    scene.environment = this.pmrem.fromScene(tmp, 0, 0.1, 2000).texture; scene.environmentIntensity = envIntensity; tmp.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
     return dir;
   }
 
@@ -161,7 +161,7 @@ export class Gfx {
     };
     if (visible) scene.add(mk());
     const tmp = new THREE.Scene(); tmp.add(mk());
-    scene.environment = this.pmrem.fromScene(tmp, 0, 0.1, 2000).texture; scene.environmentIntensity = envIntensity;
+    scene.environment = this.pmrem.fromScene(tmp, 0, 0.1, 2000).texture; scene.environmentIntensity = envIntensity; tmp.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
   }
 }
 
