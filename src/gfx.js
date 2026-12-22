@@ -62,7 +62,7 @@ export class Gfx {
 
   setStage(stage) {
     this.stage = stage; this.sun = null; this.age = 0; this.slow = 0; this.scanT = 0;
-    if (!stage) return;
+    if (!stage) { this.envRT?.dispose(); this.envRT = null; return; }
     const look = stage.look || {};
     this.renderPass.scene = stage.scene; this.renderPass.camera = stage.camera;
     const [bs, br, bt] = look.bloom || [0.45, 0.6, 0.9];
@@ -144,7 +144,7 @@ export class Gfx {
     };
     scene.add(mk());
     const tmp = new THREE.Scene(); tmp.add(mk());
-    scene.environment = this.pmrem.fromScene(tmp, 0, 0.1, 2000).texture; scene.environmentIntensity = envIntensity; tmp.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
+    this.envRT?.dispose(); this.envRT = this.pmrem.fromScene(tmp, 0, 0.1, 2000); scene.environment = this.envRT.texture; scene.environmentIntensity = envIntensity; tmp.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
     return dir;
   }
 
@@ -161,7 +161,7 @@ export class Gfx {
     };
     if (visible) scene.add(mk());
     const tmp = new THREE.Scene(); tmp.add(mk());
-    scene.environment = this.pmrem.fromScene(tmp, 0, 0.1, 2000).texture; scene.environmentIntensity = envIntensity; tmp.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
+    this.envRT?.dispose(); this.envRT = this.pmrem.fromScene(tmp, 0, 0.1, 2000); scene.environment = this.envRT.texture; scene.environmentIntensity = envIntensity; tmp.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
   }
 }
 
