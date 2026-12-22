@@ -6,7 +6,7 @@ export class Coop {
   constructor(ctx, stageId, scene, o) {
     this.net = ctx.net; this.stage = stageId; this.scene = scene; this.o = o;
     this.ents = new Map(); this.avatars = new Map(); this.shared = { ph: 0, k: 0 };
-    this.nextId = 1; this.joinT = performance.now(); this.joinClock = Date.now(); this.snapT = 0;
+    this.nextId = 1; this.ver = 0; this.joinT = performance.now(); this.joinClock = Date.now(); this.snapT = 0;
     this.me = { x: 0, y: 0, z: 0, r: 0, hp: 100 };
     this.offs = [];
     this.net.hostHandler = (m) => { if (m.s === this.stage) this._applySnap(m); };
@@ -73,11 +73,19 @@ export class Coop {
   hit(id, d, extra = {}) { this.emit('hit', { id, d, ...extra }); }
 
   _applySnap(m) {
-    if (this.isHost && m.f !== this.net.id) {
-      // Two hosts briefly (join race): the older one wins via hostId, so ignore.
-      if (this.hostId === this.net.id) return;
+    // v is the world's version: +1 per snapshot, +1e6 at each handover. A lower one is a stale copy of the
+    // world (a host returning from an outage); a newer generation always wins, whoever sent it.
+    const newer = m.v !== undefined && m.v - this.ver > 5e5;
+    if (m.v !== undefined && m.v < this.ver) return;
+    if (newer) { if (this.isHost) { this.joinT = performance.now(); this.joinClock = Date.now(); } }
+    else {
+      if (this.isHost && m.f !== this.net.id) {
+        // Two hosts briefly (join race): the older one wins via hostId, so ignore.
+        if (this.hostId === this.net.id) return;
+      }
+      if (this.ready && m.f !== this.hostId) return;
     }
-    if (this.ready && m.f !== this.hostId) return;
+    if (m.v !== undefined) this.ver = m.v;
     this.gotSnap = true; if (m.f !== this.net.id) this.wasHost = false;
     this.shared = m.sh;
     const seen = new Set();
@@ -107,6 +115,7 @@ export class Coop {
         if (!Number.isFinite(e.x) && Number.isFinite(e.tx)) { e.x = e.tx; e.z = e.tz; }
         this.o.adopt?.(e);
       }
+      if (this.gotSnap) this.ver += 1e6;
     }
     this.wasHost = host;
     if (host) {
@@ -116,7 +125,8 @@ export class Coop {
         this.snapT = now;
         const e = [];
         for (const en of this.ents.values()) e.push([en.id, en.k, r2(en.x), r2(en.z), r2(en.r), Math.round(en.hp), en.mhp, en.st]);
-        net.publishHost(this.stage, { s: this.stage, sh: this.shared, e });
+        if (net.connected) this.ver++;
+        net.publishHost(this.stage, { s: this.stage, sh: this.shared, e, v: this.ver });
       }
     }
     // Enemy visuals
