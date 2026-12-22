@@ -111,9 +111,9 @@ export function animAnime(g, dt, { moving = false, aim = 0, dance = 0, speed = 1
   const r = g.userData.rig; if (!r) return false;
   const u = g.userData;
   // cadence follows real ground speed so feet don't slide
-  const we = g.matrixWorld.elements, v = u.px === undefined || dt <= 0 ? 3 : Math.min(8, Math.hypot(we[12] - u.px, we[14] - u.pz) / dt);
+  const we = g.matrixWorld.elements, v = u.px === undefined || dt <= 0 ? 3 : Math.min(12, Math.hypot(we[12] - u.px, we[14] - u.pz) / dt);
   u.px = we[12]; u.pz = we[14]; u.v = (u.v ?? 3) + (v - (u.v ?? 3)) * Math.min(1, dt * 6);
-  u.t += dt * (moving ? 9.5 * speed * Math.min(1.7, Math.max(0.75, u.v / 3.2)) : 2);
+  u.t += dt * (moving ? speed * Math.min(20, Math.max(6, u.v * 3.4)) : 2);
   u.mv = (u.mv ?? 0) + ((moving ? 1 : 0) - (u.mv ?? 0)) * Math.min(1, dt * 8);
   const k = u.mv, s = Math.sin(u.t), c = Math.cos(u.t), idle = Math.sin(u.t * 0.5) * (1 - k);
   u.model.position.y = (Math.abs(c) * 0.05 * k + (dance ? Math.abs(Math.sin(u.t * 2)) * 0.06 : 0)) ;
@@ -124,7 +124,7 @@ export function animAnime(g, dt, { moving = false, aim = 0, dance = 0, speed = 1
   // thigh reaches further forward than back; the knee folds while the leg swings through and is nearly straight on the ground
   const knee = (v) => (0.1 + 1.05 * Math.max(0, v) ** 1.5) * k + 0.05, kc = Math.cos(u.t - 0.1);
   rot(r.legL, (s * 0.6 + 0.04) * k, 0, 0); rot(r.legR, (-s * 0.6 + 0.04) * k, 0, 0);
-  rot(r.shinL, knee(kc), 0, 0); rot(r.shinR, knee(-kc), 0, 0);
+  rot(r.shinL, -knee(kc), 0, 0); rot(r.shinR, -knee(-kc), 0, 0);
   const down = 1.22, up = dance ? 1 : 0, w = Math.sin(u.t * 2);
   rot(r.armL, s * 0.7 * k, 0, down - up * (2.1 + w * 0.25)); rot(r.foreL, 0, 0.5 * k + 0.15 + up * 0.4, 0);
   const a = aim;
