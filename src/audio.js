@@ -10,6 +10,11 @@ export function initAudio() {
   ac = new AC();
   master = ac.createGain(); master.gain.value = 0.5; master.connect(ac.destination);
   musicGain = ac.createGain(); musicGain.gain.value = 0.16; musicGain.connect(master);
+  // phones suspend (iOS: "interrupt") audio when the page is left; bring it back on return and on the next touch
+  const wake = () => { if (!document.hidden && ac.state !== 'running') ac.resume().catch(() => {}); };
+  for (const ev of ['pointerdown', 'touchend', 'keydown']) addEventListener(ev, wake, true);
+  document.addEventListener('visibilitychange', wake); addEventListener('pageshow', wake); addEventListener('focus', wake);
+  ac.onstatechange = wake;
 }
 
 function tone(freq, dur, { type = 'square', vol = 0.2, slide = 0, at = 0, dest } = {}) {
@@ -114,6 +119,7 @@ export function music(name) {
   const step = 60 / tr.bpm / 4;
   let i = 0, next = ac.currentTime + 0.1;
   musicTimer = setInterval(() => {
+    if (next < ac.currentTime - 0.5) { i += Math.ceil((ac.currentTime - next) / step); next = ac.currentTime + 0.05; } // timers were paused: skip, don't replay
     while (next < ac.currentTime + 0.25) {
       const s = i % 16, at = next - ac.currentTime;
       const bar = Math.floor(i / 16), [pr, maj] = tr.prog ? tr.prog[bar % tr.prog.length] : [0, 0];
