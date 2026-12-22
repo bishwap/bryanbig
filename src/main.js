@@ -172,8 +172,21 @@ function startStage(def) {
   }
   resize();
 }
+// Release GPU buffers and textures of a finished stage (cached assets re-upload on next use).
+function freeGpu(...roots) {
+  const seen = new Set();
+  const drop = (x) => { if (x && !seen.has(x)) { seen.add(x); x.dispose?.(); } };
+  for (const r of roots) r?.traverse?.((o) => {
+    drop(o.geometry); drop(o.skeleton);
+    for (const m of [].concat(o.material || [])) { for (const k in m) if (m[k]?.isTexture) drop(m[k]); drop(m); }
+  });
+  for (const r of roots) { if (r?.isScene) { drop(r.background?.isTexture && r.background); drop(r.environment); } }
+}
+
 function endStage() {
+  const old = stage;
   stage?.dispose(); stage = null; gfx.setStage(null); stageDef = null;
+  if (old) freeGpu(old.scene, old.camera);
   hud.innerHTML = ''; hud.className = ''; input.setButtons([]); input.lock(false);
   document.body.classList.remove('playing');
   $('#banner').classList.remove('on');
