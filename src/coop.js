@@ -97,6 +97,9 @@ export class Coop {
     const net = this.net, now = performance.now();
     net.state = { ...net.state, st: this.stage, j: this.joinClock, p: [r2(this.me.x), r2(this.me.y), r2(this.me.z)], r: r2(this.me.r), hp: this.me.hp, ...extraState };
 
+    // back from an outage: rejoin as the newest player, so the world that kept running wins over my stale copy
+    if (net.connected && this.wasOff) { this.joinT = now; this.joinClock = Date.now(); }
+    this.wasOff = !net.connected;
     const host = this.isHost;
     if (host && !this.wasHost) {
       // took over from another host: snapshots carry no AI state, so rebuild it before simulating
