@@ -406,6 +406,7 @@ export function createKart(ctx) {
       const tm = (ms) => `${Math.floor(ms / 60000)}:${(ms / 1000 % 60).toFixed(1).padStart(4, '0')}`;
       // each player races their own rivals, so humans are listed with the place they earned, then this client's rivals
       const squad = [{ n: ctx.name, t: Math.round(me.fin - t0), p: placed, me: 1 }, ...peerFin.values()].sort((a, b) => a.t - b.t);
+      squad.forEach((r, k) => { r.p = k + 1; }); // humans are ranked against each other by time
       const riv = ais.map((a) => ({ n: a.n, t: a.fin ? a.fin - t0 : 0, d: a.d })).sort((a, b) => (a.t && b.t ? a.t - b.t : a.t ? -1 : b.t ? 1 : b.d - a.d));
       $('podium').innerHTML = [...squad, ...riv].slice(0, 6).map((r) => `<div${r.me ? ' class="me"' : ''}><span>${r.p ? `${['🥇', '🥈', '🥉'][r.p - 1] || '🏁'} P${r.p} ` : '· '}${esc(r.n)}</span><b>${r.t ? tm(r.t) : 'still climbing'}</b></div>`).join('');
       $('podium').classList.add('on');

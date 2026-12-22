@@ -34,11 +34,12 @@ export class Net {
     const c = mqtt.connect(url, { connectTimeout: 6000, reconnectPeriod: 2500, clean: true });
     this.client = c;
     c.on('connect', () => {
+      if (ok || this.dropped) this.visT = performance.now() + 900; // back from an outage: yield host until fresh snapshots arrive
       ok = true;
       this.connected = true;
       c.subscribe(`${this.base}/#`);
     });
-    c.on('close', () => { this.connected = false; });
+    c.on('close', () => { if (this.connected) this.dropped = true; this.connected = false; });
     c.on('error', () => {
       if (!ok) { c.end(true); this.brokerIdx++; setTimeout(() => this._connect(), 500); }
     });

@@ -1,6 +1,6 @@
 // All sound is synthesised, apart from the waifu death clip.
-import dieUrl from './assets/waifu-die.mp3';
-let dieBuf = null, dieReq = false, dieAt = 0;
+const dieUrls = Object.values(import.meta.glob('./assets/waifu-die*.mp3', { eager: true, query: '?url', import: 'default' }));
+const dieBufs = []; let dieReq = false, dieAt = 0, dieLast = null;
 let ac, master, musicGain, musicTimer = null;
 
 export function initAudio() {
@@ -54,9 +54,10 @@ function gong() {
 export const sfx = {
   waifuDie(vol = 1) {
     if (!ac) return;
-    if (!dieReq) { dieReq = true; fetch(dieUrl).then((r) => r.arrayBuffer()).then((b) => ac.decodeAudioData(b, (d) => { dieBuf = d; }, () => {})).catch(() => {}); }
-    if (!dieBuf || ac.currentTime - dieAt < 0.12) return;
+    if (!dieReq) { dieReq = true; for (const u of dieUrls) fetch(u).then((r) => r.arrayBuffer()).then((b) => ac.decodeAudioData(b, (d) => { dieBufs.push(d); }, () => {})).catch(() => {}); }
+    if (!dieBufs.length || ac.currentTime - dieAt < 0.25) return;
     dieAt = ac.currentTime;
+    const pool = dieBufs.length > 1 ? dieBufs.filter((b) => b !== dieLast) : dieBufs, dieBuf = dieLast = pool[Math.floor(Math.random() * pool.length)];
     const src = ac.createBufferSource(), g = ac.createGain();
     src.buffer = dieBuf; src.playbackRate.value = 0.92 + Math.random() * 0.2; g.gain.value = 1.6 * vol;
     src.connect(g); g.connect(master); src.start();
