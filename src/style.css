@@ -238,7 +238,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 @media (orientation:landscape) and (max-height:500px){.touchdev .prompt{top:56%;max-width:38vw}}
 body:has(#banner.on) .prompt{opacity:0}
 /* touch targets: at least 44px */
-.touchdev .quit::after{content:'';position:absolute;inset:-8px}
+.touchdev #hud>.quit::after{content:'';position:absolute;inset:-8px}
 .touchdev #rdy{padding:13px 16px!important}
 .touchdev .cs .buy button{min-height:44px;margin:3px 0}
 .touchdev .rpg .roll button{min-height:44px;padding:10px 18px}
