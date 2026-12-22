@@ -114,6 +114,7 @@ export function makeViewmodel() {
   root.traverse((o) => { o.userData.noShadow = 1; o.frustumCulled = false; });
   const shellGeo = new THREE.CylinderGeometry(0.0045, 0.0045, 0.016, 8), sparkGeo = new THREE.BoxGeometry(0.006, 0.006, 0.03);
   const sparkM = new THREE.MeshBasicMaterial({ color: hdr(0x7fe8ff, 4) }), sparkO = new THREE.MeshBasicMaterial({ color: hdr(0xffa040, 4) });
+  for (const g of [shellGeo, sparkGeo]) { const keep = new THREE.Mesh(g, sparkM); keep.visible = false; root.add(keep); } // reachable, so stage exit frees them
   const bits = [];
   const bit = (mesh, x, y, z, vx, vy, vz, life, grav = 3) => { mesh.position.set(x, y, z); mesh.traverse((o) => { o.userData.noShadow = 1; o.frustumCulled = false; }); fxg.add(mesh); bits.push({ m: mesh, vx, vy, vz, life, max: life, grav, sx: rand(-20, 20), sz: rand(-20, 20) }); return bits[bits.length - 1]; };
   let cur = guns.usp, id = 'usp', lastP = -1, kick = 0, kroll = 0, drawT = 0, sway = 0, cyc = 0;
