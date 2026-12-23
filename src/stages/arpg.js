@@ -54,7 +54,6 @@ function createArpg(ctx, cfg) {
   const me = { x: cfg.spawn[0] + rand(-2, 2), z: cfg.spawn[1] + rand(-2, 2), r: Math.PI, hp: 100, dead: 0, cds: [0, 0, 0, 0, 0], cast: 0, lastHurt: 9, target: null, xp: 0, lvl: wow ? 60 : 1, mana: cfg.manaStart ?? 100, cls: null, mt: false, bonus: 1, gold: 0, iframe: 0, dodgeCd: 0, dash: 0, dvx: 0, dvz: 0, casting: null };
   let camYaw = iso ? Math.PI / 4 : 0, camPitch = iso ? 0.82 : 0.32;
   const body = cfg.makeHero(); scene.add(body);
-  sfx.deathCry(0); // preload the death clips
   const mountObj = cfg.mount ? cfg.mount.make() : null; if (mountObj) { mountObj.visible = false; scene.add(mountObj); }
   const MN = cfg.manaName || 'mana';
   function pickClass(i) {
@@ -178,7 +177,7 @@ function createArpg(ctx, cfg) {
         ragdolls.push(makeRagdoll(scene, { x: m.x, z: m.z, r: Math.atan2(rv[0], rv[1]), vx: rv[0], vz: rv[1], vy: m.rv ? 10 : 5, scale: obj?.userData.rig ? obj.scale.x : kd.scale || 1, ...kd.rag, body: obj?.userData.rig ? (kept = true, obj) : null }));
         if (kd.lines) say(pick(kd.lines.die), m.x, m.z, kd.lines === FANS ? '#ffb0d8' : '#ffd0d0', kd.lines !== FANS);
       }
-      fx.burst(m.x, 1, m.z, kd.color, kd.boss ? 60 : 12, kd.boss ? 12 : 5, kd.boss ? 0.3 : 0.14); sfx.deathCry(clamp(1.1 - Math.hypot(m.x - me.x, m.z - me.z) / 40, 0.25, 1));
+      fx.burst(m.x, 1, m.z, kd.color, kd.boss ? 60 : 12, kd.boss ? 12 : 5, kd.boss ? 0.3 : 0.14);
       const loot = cfg.loot[(Math.random() * cfg.loot.length) | 0];
       fx.text(loot, m.x, 2.4, m.z, cfg.lootColor, 0.55);
       if (m.by === net.id) { sfx.kill(); ui.toast(`You receive loot: <b style="color:${cfg.lootColor}">${loot}</b>`); }
@@ -227,7 +226,7 @@ function createArpg(ctx, cfg) {
     d *= (me.cls?.take ?? 1) * up.take;
     me.hp -= d; me.lastHurt = 0; sfx.hurt();
     { const v = $('vig'); v.style.opacity = 0.6; setTimeout(() => { v.style.opacity = 0; }, 200); }
-    if (me.hp <= 0) { me.hp = 0; me.dead = 4; sfx.deathCry(1, true); ui.toast('You died. Release spirit…'); }
+    if (me.hp <= 0) { me.hp = 0; me.dead = 4; ui.toast('You died. Release spirit…'); }
   }
   coop.on('dmg', (m) => { if (m.to === net.id) hurt(m.d); });
   coop.on('taunt', (m) => { if (!coop.isHost) return; for (const e of coop.ents.values()) if (Math.hypot(e.x - m.x, e.z - m.z) < m.r) { e.tt = m.f; e.ttT = 6; e.aggro = 1; } });
@@ -584,7 +583,7 @@ function createArpg(ctx, cfg) {
 }
 
 // =====================================================================
-// Stage 2 — World of Bobacraft
+// Stage 2 — World of Bryan
 // =====================================================================
 // Rigged anime model when loaded, blocky dude until then.
 function anim(g, dt, moving, action) {
@@ -642,7 +641,7 @@ function cybertruck() {
 export function createWow(ctx) {
   return createArpg(ctx, {
     id: 'wow', look: { bloom: [0.22, 0.45, 1.0], exposure: 0.72, vignette: 0.75, shadowRange: 45 }, cam: 'tps', skin: 'wow', music: 'wow', className: 'Lvl 60 Adventurer', zone: 'Tapioca Fields',
-    intro: 'WORLD OF BOBACRAFT<small>The Journey to China. Pick a class, then find Linus.</small>',
+    intro: 'WORLD OF BRYAN<small>The Journey to China. Pick a class, then find Linus.</small>',
     winText: 'WELCOME TO CHINA<small>The gate opens. The packing list is yours.</small>',
     deathText: 'YOU HAVE DIED', spawn: [0, 12], bounds: [-40, 40, -262, 30],
     manaName: 'insulin', manaStart: 50, manaRegen: 0.8, manaKill: 12,
@@ -778,7 +777,7 @@ export function createWow(ctx) {
       { icon: '📦', name: 'Drop Tip', type: 'big', dmg: 260, cd: 13, range: 22, color: 0xf2601c, shout: 'LINUS DROPPED IT', mana: 35, unlock: 5 },
     ],
     phases: [
-      { text: () => '❗ Speak with Linus', at: [3.5, -4], talk: { npc: 0, say: 'Welcome to Bobacraft! Bryan\'s packing list is locked behind the <i>Gates of China</i>, way up north. Spells here run on <i>insulin</i>, and boba burns through it. The Scam Callers up the path are carrying vials. <i>Recover 8 Insulin Vials</i> and I\'ll get the Sugar Gate opened.' } },
+      { text: () => '❗ Speak with Linus', at: [3.5, -4], talk: { npc: 0, say: 'Welcome to the World of Bryan! Bryan\'s packing list is locked behind the <i>Gates of China</i>, way up north. Spells here run on <i>insulin</i>, and boba burns through it. The Scam Callers up the path are carrying vials. <i>Recover 8 Insulin Vials</i> and I\'ll get the Sugar Gate opened.' } },
       { text: (a) => `Insulin Vials recovered: ${Math.min(8, a.kills)}/8`, at: [0, -32], banner: 'QUEST ACCEPTED<small>Slay Scam Callers for Insulin Vials. Grab the 💉 on the road to refill.</small>',
         enter: (a) => a.pack('slime', 11, 0, -32, 18),
         tick: (a) => { if (a.sh.ph === 1 && a.count('slime') < 5) a.pack('slime', 3, 0, -32, 18); },
