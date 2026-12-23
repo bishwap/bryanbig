@@ -276,7 +276,12 @@ export function createKart(ctx) {
   // rivals weave, and swerve around roadblocks
   function aiLat(a) {
     let l = a.lat + Math.sin(clock * 0.4 + a.ph) * 1.5;
-    for (const o of blocks) { const g = o.d - a.d; if (g > -3 && g < 16 && Math.abs(l - o.lat) < 3) l += (l >= o.lat ? 1 : -1) * (3 - Math.abs(l - o.lat)) * clamp(1 - Math.abs(g - 2) / 14, 0, 1); }
+    const n = ais.indexOf(a);
+    for (const o of blocks) {
+      const g = o.d - a.d; if (g < -5 || g > 26 || Math.abs(l - o.lat) >= 3.3) continue;
+      const safe = o.lat ? -Math.sign(o.lat) * (1 + (n % 3) * 1.2) : (a.lat >= 0 ? 1 : -1) * (3.7 + (n % 2) * 0.7), w = clamp(Math.min((26 - g) / 14, (g + 5) / 3), 0, 1);
+      l = lerp(l, safe, w * w * (3 - 2 * w));
+    }
     return clamp(l, -HW + 1.4, HW - 1.4);
   }
   function placeAis(dt) {
@@ -564,7 +569,7 @@ export function createKart(ctx) {
     clock += dt;
     const now = performance.now();
     // adopt a race a mate already started
-    if (ph === 'grid') for (const p of net.peersIn('kart')) if (p.kp === 'go' && p.el > -INTRO - 3600 && p.el < 12000) { begin(-p.el); break; }
+    if (ph === 'grid') for (const p of net.peersIn('kart')) if (p.kp === 'go' && p.el > -INTRO - 3600 && p.el < 12000) { begin(-p.el - clamp(performance.now() - (p.t || performance.now()), 0, 3000)); break; }
     if (ph === 'count') {
       const left = Math.ceil((t0 - now) / 1000);
       if (left !== lastCount) { lastCount = left; if (left > 0 && left <= 3) { ui.banner(`${left}`, 800); sfx.count(); } if (left <= 0) {

@@ -99,7 +99,9 @@ export class Coop {
       e.tx = x; e.tz = z; e.tr = r; e.hp = hp; e.mhp = mhp; e.st = st;
       if (id >= this.nextId) this.nextId = id + 1;
     }
-    for (const [id, e] of this.ents) if (!seen.has(id)) { if (e.obj) { this.scene.remove(e.obj); e.obj.userData.dispose?.(); } this.ents.delete(id); }
+    // a missing enemy usually died: give its 'die' event a moment to arrive so the body can ragdoll
+    const tn = performance.now();
+    for (const [id, e] of this.ents) if (seen.has(id)) e.goneT = 0; else if (tn - (e.goneT ||= tn) > 600) { if (e.obj) { this.scene.remove(e.obj); e.obj.userData.dispose?.(); } this.ents.delete(id); }
   }
 
   update(dt, extraState = {}) {
@@ -111,6 +113,7 @@ export class Coop {
     this.wasOff = !net.connected;
     const host = this.isHost;
     if (host && !this.wasHost) {
+      for (const [id, e] of this.ents) if (e.goneT) { if (e.obj) { this.scene.remove(e.obj); e.obj.userData.dispose?.(); } this.ents.delete(id); }
       // took over from another host: snapshots carry no AI state, so rebuild it before simulating
       for (const e of this.ents.values()) {
         if (!Number.isFinite(e.x) && Number.isFinite(e.tx)) { e.x = e.tx; e.z = e.tz; }

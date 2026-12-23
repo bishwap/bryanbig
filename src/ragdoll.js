@@ -22,7 +22,7 @@ export function makeRagdoll(scene, { x, z, r = 0, vx = 0, vz = 0, vy = 9, scale 
     const p = new THREE.Vector3(x + jx * c * scale, jy * scale + 0.1, z - jx * s * scale);
     // upper body gets thrown harder than the feet so the body tumbles
     const k = 0.55 + jy * 0.55, v = new THREE.Vector3(vx * k + (Math.random() - 0.5) * 5 + jx * spin * c, vy * (0.7 + jy * 0.35) + Math.random() * 3, vz * k + (Math.random() - 0.5) * 5 - jx * spin * s);
-    return { p, o: p.clone().addScaledVector(v, -1 / 60), g: (jy > 1.5 ? 0.26 : jy > 0.7 && !jx ? 0.2 : 0.11) * scale };
+    return { p, o: p.clone().addScaledVector(v, -1 / 60), g: ((jy > 1.5 ? 0.26 : jy > 0.7 && !jx ? 0.2 : 0.11) + (body ? 0.16 : 0)) * scale };
   });
   const sticks = S.map(([a, b, rad, key, st]) => {
     let m = null;
