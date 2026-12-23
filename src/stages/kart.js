@@ -10,20 +10,20 @@ const HW = 7;
 const SHAFT_R = 38, RIM_R = 41, RIM_Y = 114, DOME_H = 40, TURNS = 5, SPIRAL_TOP = 118;
 const domeY = (r) => RIM_Y + DOME_H * Math.sqrt(Math.max(0, 1 - (r / RIM_R) ** 2));
 const PTS = (() => {
-  const pts = [[0, 250, 0], [-18, 212, 0], [16, 176, 0], [-12, 140, 0], [0, 108, 0], [0, 84, 0]];
+  const pts = [[0, 250, 0], [0, 226, 0], [-34, 206, 0], [-36, 184, 0], [30, 170, 0], [34, 148, 0], [-20, 130, 0], [0, 108, 0], [0, 84, 0]];
   const end = TURNS * 2 * Math.PI;
-  for (let th = 0; th <= end; th += 0.3) {
-    const r = 49 + 3 * Math.sin(th * 3) + 16 * Math.max(0, 1 - th), k = th / end;
+  for (let th = 0; th <= end; th += 0.15) {
+    const r = 53.5 + 7.5 * Math.sin(th * 5.5) * Math.min(1, th / 2) * Math.min(1, (end - th) / 1.5) + 12 * Math.max(0, 1 - th), k = th / end; // chicanes all the way up
     pts.push([r * Math.sin(th), r * Math.cos(th), SPIRAL_TOP * k * k * (3 - 2 * k) * 0.5 + SPIRAL_TOP * k * 0.5]);
   }
   for (let u = 0.04; u <= 1.0001; u += 0.04) {
-    const th = end + u * 3 * Math.PI, r = 49 - 43 * u ** 1.5;
+    const th = end + u * 3 * Math.PI, r = 53.5 - 47.5 * u ** 1.5;
     const y = Math.max(SPIRAL_TOP, r - HW >= RIM_R ? 0 : domeY(Math.max(0, r - HW)) + 0.4);
     pts.push([r * Math.sin(th), r * Math.cos(th), y]);
   }
   return pts;
 })();
-const NEED = 3, START = 46;
+const NEED = 3, START = 46, INTRO = 6500;
 const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 const RIVALS = [
   { n: 'Elon (Cybertruck)', c: 0xb9bec4, v: 28, kind: 'ct' },
@@ -237,6 +237,19 @@ export function createKart(ctx) {
     m.position.set(p.x, p.y + 1.3, p.z); scene.add(m); boxes.push({ m, x: p.x, y: p.y, z: p.z, off: 0 });
   }
 
+  // roadblocks: same spots for everyone, so the line through them is learnable
+  const blocks = [];
+  {
+    const bm = new THREE.MeshStandardMaterial({ map: railTex, roughness: 0.6 }), cm = new THREE.MeshStandardMaterial({ color: 0xff7a1a, roughness: 0.7, emissive: 0x662200 });
+    const F = [0.125, 0.16, 0.235, 0.27, 0.34, 0.375, 0.42, 0.455, 0.54, 0.575, 0.61, 0.65, 0.72, 0.75, 0.81, 0.87, 0.9];
+    F.forEach((f, i) => {
+      const d = Math.floor(N * f), lat = [-3.4, 3.4, 0, 3.4, -3.4, 0][i % 6], p = place(d, lat), g = new THREE.Group();
+      const b = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.1, 0.7), bm); b.position.y = 0.55; g.add(b);
+      for (const x of [-1.3, 1.3]) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.7, 8), cm); c.position.set(x, 1.45, 0); g.add(c); }
+      g.position.set(p.x, p.y, p.z); g.rotation.y = p.h; scene.add(g); blocks.push({ d, lat, m: g });
+    });
+  }
+
   // ----- racers -----
   const slot = parseInt(net.id, 36) % 3;
   let pick = TESLAS[localStorage.getItem('bq_tesla')] ? localStorage.getItem('bq_tesla') : 'm3', T = TESLAS[pick];
@@ -260,9 +273,15 @@ export function createKart(ctx) {
     placeAis(0);
   }
   const hazards = [], shells = [];
+  // rivals weave, and swerve around roadblocks
+  function aiLat(a) {
+    let l = a.lat + Math.sin(clock * 0.4 + a.ph) * 1.5;
+    for (const o of blocks) { const g = o.d - a.d; if (g > -3 && g < 16 && Math.abs(l - o.lat) < 3) l += (l >= o.lat ? 1 : -1) * (3 - Math.abs(l - o.lat)) * clamp(1 - Math.abs(g - 2) / 14, 0, 1); }
+    return clamp(l, -HW + 1.4, HW - 1.4);
+  }
   function placeAis(dt) {
     for (const a of ais) {
-      const p = place(a.d, a.lat + Math.sin(clock * 0.4 + a.ph) * 1.5), s = at(a.d);
+      const p = place(a.d, aiLat(a)), s = at(a.d);
       a.m.position.set(p.x, p.y, p.z); a.m.rotation.y = p.h + (a.stun > 0 ? a.stun * 9 : 0);
       for (const w of a.m.wheels) w.rotation.x += a.sp * dt * 2.5;
       void s;
@@ -296,10 +315,10 @@ export function createKart(ctx) {
     }; });
   };
   drawPick();
-  const begin = (delay) => { t0 = performance.now() + delay; ph = 'count'; lastCount = 9; done = false; finished.clear(); peerFin.clear(); reset(); $('go').style.display = 'none'; $('carpick').style.display = 'none'; };
+  const begin = (delay) => { t0 = performance.now() + delay; ph = 'count'; lastCount = 99; if (delay > 3400) ui.toast('<b>MOUNT DICK</b> · base to tip: chicanes, roadblocks, five times round the shaft', 5000); done = false; finished.clear(); peerFin.clear(); reset(); $('go').style.display = 'none'; $('carpick').style.display = 'none'; };
   $('go').onclick = () => { if (ph === 'grid' || ph === 'done') net.emit('kstart', { n: ctx.name }); };
   const offs = [
-    net.on('kstart', (m) => { if (ph === 'grid' || ph === 'done') { begin(4000); if (m.f !== net.id) ui.toast(`<b>${m.n}</b> started the race`); } }),
+    net.on('kstart', (m) => { if (ph === 'grid' || ph === 'done') { begin(INTRO + 3200); if (m.f !== net.id) ui.toast(`<b>${m.n}</b> started the race`); } }),
     net.on('kfin', (m) => { if (m.f !== net.id) { finished.add(m.f); peerFin.set(m.f, { n: m.n, t: m.t || performance.now() - t0, p: m.p, id: m.f }); ui.toast(`🏁 <b>${m.n}</b> finished P${m.p}`); } }),
   ];
 
@@ -481,19 +500,23 @@ export function createKart(ctx) {
       scrape -= dt; if (scrape <= 0 && me.v > 8) { scrape = 0.25; me.cup = Math.max(0, me.cup - (T.tank ? 2 : T.fragile ? 10 : 5)); me.gut = 0; sfx.crash(); ui.shake(7); fx.burst(me.x, me.y + 0.5, me.z, 0xffc040, 5, 4, 0.08); }
     }
     me.y = lerp(me.y, s.y, clamp(12 * dt, 0, 1));
+    me.hitT = Math.max(0, (me.hitT || 0) - dt);
+    if (!me.hitT) for (const o of blocks) if (Math.abs(bi - o.d) < 1.4 && Math.abs(lat - o.lat) < 2.5) {
+      me.hitT = 1.2; me.v *= T.tank ? 0.7 : 0.3; me.boost = 0; me.drift = 0; me.dch = 0; me.cup = Math.max(0, me.cup - (T.tank ? 3 : T.fragile ? 12 : 7)); sfx.crash(); ui.shake(10); fx.burst(me.x, me.y + 0.6, me.z, 0xff7a1a, 10, 6, 0.1); kmsg('ROADBLOCK!', '#ff9a4a'); break;
+    }
     if (racing) {
       // Initial D gutter run: hug the inside edge of a hairpin without touching the rail
       const inside = Math.sign(s.cs || 0) * lat;
       if (s.c > 0.28 && inside > lim - 1.6 && inside < lim - 0.05 && me.v > 14) { me.gut += dt; if (me.gut > 0.8) { me.gut = -3; me.boost = Math.max(me.boost, 1); sfx.boost(); kmsg('GUTTER RUN!', '#7fd4ff'); } } else if (me.gut > 0) me.gut = 0; else me.gut = Math.min(0, me.gut + dt);
       // slipstream
       let tow = false;
-      for (const a of ais) { const gap = a.d - me.total; if (gap > 3 && gap < 15 && Math.abs(a.lat + Math.sin(clock * 0.4 + a.ph) * 1.5 - lat) < 2.2) tow = true; }
+      for (const a of ais) { const gap = a.d - me.total; if (gap > 3 && gap < 15 && Math.abs(aiLat(a) - lat) < 2.2) tow = true; }
       me.draft = tow && me.v > 20 ? me.draft + dt : 0;
       if (me.draft > 1.6) { me.draft = -2; me.boost = Math.max(me.boost, 0.9); sfx.boost(); kmsg('SLIPSTREAM', '#c8ff9a'); }
       // my boba spills catch rivals; a spill I drive over spins me
       for (let i = hazards.length - 1; i >= 0; i--) {
         const h = hazards[i]; let used = false;
-        for (const a of ais) if (Math.abs(a.d - h.d) < 1.5 && a.stun <= 0 && Math.abs(a.lat + Math.sin(clock * 0.4 + a.ph) * 1.5 - h.lat) < 2.6) { a.stun = 2; used = true; ui.toast(`🫧 <b>${a.n}</b> slipped on your boba`); }
+        for (const a of ais) if (Math.abs(a.d - h.d) < 1.5 && a.stun <= 0 && Math.abs(aiLat(a) - h.lat) < 2.6) { a.stun = 2; used = true; ui.toast(`🫧 <b>${a.n}</b> slipped on your boba`); }
         if (used) { scene.remove(h.m); hazards.splice(i, 1); }
       }
       // blue shell: leading for too long paints a target on you
@@ -541,7 +564,7 @@ export function createKart(ctx) {
     clock += dt;
     const now = performance.now();
     // adopt a race a mate already started
-    if (ph === 'grid') for (const p of net.peersIn('kart')) if (p.kp === 'go' && p.el > -4000 && p.el < 12000) { begin(-p.el); break; }
+    if (ph === 'grid') for (const p of net.peersIn('kart')) if (p.kp === 'go' && p.el > -INTRO - 3600 && p.el < 12000) { begin(-p.el); break; }
     if (ph === 'count') {
       const left = Math.ceil((t0 - now) / 1000);
       if (left !== lastCount) { lastCount = left; if (left > 0 && left <= 3) { ui.banner(`${left}`, 800); sfx.count(); } if (left <= 0) {
@@ -602,6 +625,13 @@ export function createKart(ctx) {
     camera.position.lerp(tgt, clamp(7 * dt, 0, 1));
     if (camera.position.distanceToSquared(tgt) > 900) camera.position.copy(tgt);
     camera.lookAt(me.x + fwdx * 5, me.y + 1.2, me.z + fwdz * 5);
+    // course preview: sweep round the mountain, then drop in behind the car for 3-2-1
+    const pre = ph === 'count' ? t0 - now - 3000 : 0;
+    if (pre > 0) {
+      const u = clamp(1 - pre / INTRO, 0, 1), e = u * u * (3 - 2 * u), w = clamp((u - 0.72) / 0.28, 0, 1), wk = w * w * (3 - 2 * w);
+      const a = lerp(-2.2, 0, e), R = lerp(250, 150, e), cp = new THREE.Vector3(Math.sin(a) * R, lerp(215, 60, e), Math.cos(a) * R + 30), lk = new THREE.Vector3(0, lerp(105, 55, e), 0);
+      camera.position.copy(cp.lerp(tgt, wk)); camera.lookAt(lk.lerp(new THREE.Vector3(me.x + fwdx * 5, me.y + 1.2, me.z + fwdz * 5), wk));
+    }
     glee(dt); if (finale) runFinale(dt);
     const fov = 70 + me.v * 0.35 + (me.boost > 0 ? 8 : 0); camera.fov = lerp(camera.fov, fov, clamp(4 * dt, 0, 1)); camera.updateProjectionMatrix();
     fx.update(dt, camera);
