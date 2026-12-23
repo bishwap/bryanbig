@@ -247,7 +247,7 @@ export function createFps(ctx) {
         if (ragdolls.length >= (isTouch ? 3 : 6)) ragdolls.shift().remove();
         ragdolls.push(makeRagdoll(scene, { x: m.x, z: m.z, r: obj.rotation.y, vx, vz, vy: 4, scale: obj.scale.x, body: obj, lift: 0.24 })); kept = true;
       }
-      fx.burst(m.x, 1.2, m.z, 0xff7ab8, 18, 5); sfx.waifuDie(clamp(1.2 - Math.hypot(m.x - me.x, m.z - me.z) / 60, 0.35, 1)); fx.text('💗', m.x + rand(-0.5, 0.5), 1.6, m.z + rand(-0.5, 0.5), '#ff7ab8', 0.5); fx.text(pick(LINES.die), m.x, 2.3, m.z, '#ff9ad0', 0.75);
+      fx.burst(m.x, 1.2, m.z, 0xff7ab8, 18, 5); sfx.deathCry(clamp(1.2 - Math.hypot(m.x - me.x, m.z - me.z) / 60, 0.35, 1)); fx.text('💗', m.x + rand(-0.5, 0.5), 1.6, m.z + rand(-0.5, 0.5), '#ff7ab8', 0.5); fx.text(pick(LINES.die), m.x, 2.3, m.z, '#ff9ad0', 0.75);
       ui.toast(`<b>${m.n || '?'}</b> ︻╦╤─ ${m.k === 'boss' ? 'Head Maid' : (TYPES[m.st] || TYPES[0]).tag.toLowerCase()}`);
       if (m.by === net.id) { const now = performance.now(); me.streak = now - (me.streakT || 0) < 4500 ? (me.streak || 1) + 1 : 1; me.streakT = now; if (me.streak >= 2) { const c = ['DOUBLE KILL', 'TRIPLE KILL', 'ULTRA KILL', 'RAMPAGE', 'BIG BRYAN ENERGY'][Math.min(4, me.streak - 2)]; ui.toast(`<b style="color:#ffe14a">${c}</b> · +$${me.streak * 100}`); pay(me.streak * 100, c.toLowerCase()); if (me.streak >= 3) sfx.go?.(); }
       sfx.kill(); mark(2); me.kills++; pay(m.k === 'boss' ? 1500 : (TYPES[m.st] || TYPES[0]).pay, 'kill'); }
@@ -257,14 +257,14 @@ export function createFps(ctx) {
     adopt: (e) => { if (e.k === 'boss') { e.sum = Math.max(coop.shared.bp?.[0] === e.id ? coop.shared.bp[1] : 0, e.hp < e.mhp * 0.33 ? 2 : e.hp < e.mhp * 0.66 ? 1 : 0); e.bt = 4; } e.cd = rand(1, 2.5); e.flank ??= e.id % 2 ? 1 : -1; e.raid ??= 0; e.wind = 0; e.stuck = 0; },
   });
   const sh = () => coop.shared;
-  sfx.waifuDie(0); // preload the death clip
+  sfx.deathCry(0); // preload the death clip
 
   coop.on('dmg', (m) => {
     if (m.to !== net.id || me.dead > 0 || me.inv > 0 || won) return;
     const soak = Math.min(me.armor, m.d * 0.5); me.armor -= soak;
     me.hp -= m.d - soak; me.lastHurt = 0; sfx.hurt(); ui.shake(Math.min(10, 3 + m.d * 0.25));
     { const v = $('vig'); v.style.opacity = 0.7; setTimeout(() => { v.style.opacity = 0; }, 200); }
-    if (me.hp <= 0) { me.hp = 0; me.dead = 3.5; coop.emit('pdead', { n: ctx.name }); say(coop.ents.get(m.by), pick(LINES.frag), '#ff6a8a'); }
+    if (me.hp <= 0) { me.hp = 0; me.dead = 3.5; sfx.deathCry(1, true); coop.emit('pdead', { n: ctx.name }); say(coop.ents.get(m.by), pick(LINES.frag), '#ff6a8a'); }
     else if (Math.random() < 0.35) say(coop.ents.get(m.by), pick(LINES.hit), '#ff9ad0');
   });
   coop.on('pdead', (m) => ui.toast(`Gamer Maid ︻╦╤─ <b>${m.n}</b>`));

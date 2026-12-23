@@ -57,10 +57,10 @@ function gong() {
 }
 
 export const sfx = {
-  waifuDie(vol = 1) {
+  deathCry(vol = 1, force = false) {
     if (!ac) return;
     if (!dieReq) { dieReq = true; for (const u of dieUrls) fetch(u).then((r) => r.arrayBuffer()).then((b) => ac.decodeAudioData(b, (d) => { dieBufs.push(d); }, () => {})).catch(() => {}); }
-    if (!dieBufs.length || ac.currentTime - dieAt < 0.25) return;
+    if (!dieBufs.length || (!force && ac.currentTime - dieAt < 0.25)) return;
     dieAt = ac.currentTime;
     const pool = dieBufs.length > 1 ? dieBufs.filter((b) => b !== dieLast) : dieBufs, dieBuf = dieLast = pool[Math.floor(Math.random() * pool.length)];
     const src = ac.createBufferSource(), g = ac.createGain();

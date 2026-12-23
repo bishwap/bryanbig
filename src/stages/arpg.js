@@ -54,6 +54,7 @@ function createArpg(ctx, cfg) {
   const me = { x: cfg.spawn[0] + rand(-2, 2), z: cfg.spawn[1] + rand(-2, 2), r: Math.PI, hp: 100, dead: 0, cds: [0, 0, 0, 0, 0], cast: 0, lastHurt: 9, target: null, xp: 0, lvl: wow ? 60 : 1, mana: cfg.manaStart ?? 100, cls: null, mt: false, bonus: 1, gold: 0, iframe: 0, dodgeCd: 0, dash: 0, dvx: 0, dvz: 0, casting: null };
   let camYaw = iso ? Math.PI / 4 : 0, camPitch = iso ? 0.82 : 0.32;
   const body = cfg.makeHero(); scene.add(body);
+  sfx.deathCry(0); // preload the death clips
   const mountObj = cfg.mount ? cfg.mount.make() : null; if (mountObj) { mountObj.visible = false; scene.add(mountObj); }
   const MN = cfg.manaName || 'mana';
   function pickClass(i) {
@@ -164,7 +165,10 @@ function createArpg(ctx, cfg) {
       e.obj.scale.set(s, s * (kd.hop ? 1 - hop * 0.25 : 1), s);
       anim(e.obj, dt, e.moving, e.st);
     },
-    animAvatar(a, p, dt, moving) { anim(a.obj, dt, moving, 0); },
+    animAvatar(a, p, dt, moving) {
+      anim(a.obj, dt, moving, 0);
+      if (cfg.mount && (p.mt || a.mt)) { if (!a.mt) { a.mt = cfg.mount.make(); a.obj.add(a.mt); } a.mt.visible = !!p.mt; }
+    },
     elite: (e) => isElite(e),
     onDie(m, obj) {
       const kd = cfg.kinds[m.k]; let kept = false;
@@ -174,7 +178,7 @@ function createArpg(ctx, cfg) {
         ragdolls.push(makeRagdoll(scene, { x: m.x, z: m.z, r: Math.atan2(rv[0], rv[1]), vx: rv[0], vz: rv[1], vy: m.rv ? 10 : 5, scale: obj?.userData.rig ? obj.scale.x : kd.scale || 1, ...kd.rag, body: obj?.userData.rig ? (kept = true, obj) : null }));
         if (kd.lines) say(pick(kd.lines.die), m.x, m.z, kd.lines === FANS ? '#ffb0d8' : '#ffd0d0', kd.lines !== FANS);
       }
-      fx.burst(m.x, 1, m.z, kd.color, kd.boss ? 60 : 12, kd.boss ? 12 : 5, kd.boss ? 0.3 : 0.14);
+      fx.burst(m.x, 1, m.z, kd.color, kd.boss ? 60 : 12, kd.boss ? 12 : 5, kd.boss ? 0.3 : 0.14); sfx.deathCry(clamp(1.1 - Math.hypot(m.x - me.x, m.z - me.z) / 40, 0.25, 1));
       const loot = cfg.loot[(Math.random() * cfg.loot.length) | 0];
       fx.text(loot, m.x, 2.4, m.z, cfg.lootColor, 0.55);
       if (m.by === net.id) { sfx.kill(); ui.toast(`You receive loot: <b style="color:${cfg.lootColor}">${loot}</b>`); }
@@ -223,7 +227,7 @@ function createArpg(ctx, cfg) {
     d *= (me.cls?.take ?? 1) * up.take;
     me.hp -= d; me.lastHurt = 0; sfx.hurt();
     { const v = $('vig'); v.style.opacity = 0.6; setTimeout(() => { v.style.opacity = 0; }, 200); }
-    if (me.hp <= 0) { me.hp = 0; me.dead = 4; ui.toast('You died. Release spirit…'); }
+    if (me.hp <= 0) { me.hp = 0; me.dead = 4; sfx.deathCry(1, true); ui.toast('You died. Release spirit…'); }
   }
   coop.on('dmg', (m) => { if (m.to === net.id) hurt(m.d); });
   coop.on('taunt', (m) => { if (!coop.isHost) return; for (const e of coop.ents.values()) if (Math.hypot(e.x - m.x, e.z - m.z) < m.r) { e.tt = m.f; e.ttT = 6; e.aggro = 1; } });
@@ -538,7 +542,7 @@ function createArpg(ctx, cfg) {
     if (dialogT > 0) { dialogT -= dt; if (dialogT <= 0) $('dialog').style.display = 'none'; }
 
     Object.assign(coop.me, { x: me.x, y: 0, z: me.z, r: me.r, hp: me.hp });
-    coop.update(dt, { n: ctx.name });
+    coop.update(dt, { n: ctx.name, mt: me.mt && me.dead <= 0 ? 1 : 0 });
     fx.update(dt);
     for (let i = ragdolls.length - 1; i >= 0; i--) if (!ragdolls[i].update(dt)) ragdolls.splice(i, 1);
     if ((talkT -= dt) <= 0) {
