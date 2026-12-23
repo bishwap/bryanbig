@@ -178,7 +178,7 @@ function createArpg(ctx, cfg) {
         ragdolls.push(makeRagdoll(scene, { x: m.x, z: m.z, r: Math.atan2(rv[0], rv[1]), vx: rv[0], vz: rv[1], vy: m.rv ? 10 : 5, scale: obj?.userData.rig ? obj.scale.x : kd.scale || 1, ...kd.rag, body: obj?.userData.rig ? (kept = true, obj) : null }));
         if (kd.lines) say(pick(kd.lines.die), m.x, m.z, kd.lines === FANS ? '#ffb0d8' : '#ffd0d0', kd.lines !== FANS);
       }
-      fx.burst(m.x, 1, m.z, kd.color, kd.boss ? 60 : 12, kd.boss ? 12 : 5, kd.boss ? 0.3 : 0.14); sfx.kindDie(m.k, kd.boss ? 1 : clamp(1.1 - Math.hypot(m.x - me.x, m.z - me.z) / 40, 0.25, 1));
+      fx.burst(m.x, 1, m.z, kd.color, kd.boss ? 60 : 12, kd.boss ? 12 : 5, kd.boss ? 0.3 : 0.14); sfx.kindDie(m.k, kd.boss ? 1 : clamp(1.1 - Math.hypot(m.x - me.x, m.z - me.z) / 40, 0.25, 1), kd.boss || kd.named ? 1 : 1 / 6, kd.boss || kd.named ? 0.6 : 10);
       const loot = cfg.loot[(Math.random() * cfg.loot.length) | 0];
       fx.text(loot, m.x, 2.4, m.z, cfg.lootColor, 0.55);
       if (m.by === net.id) { sfx.kill(); ui.toast(`You receive loot: <b style="color:${cfg.lootColor}">${loot}</b>`); }

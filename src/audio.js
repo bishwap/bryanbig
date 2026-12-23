@@ -61,11 +61,11 @@ function gong() {
 
 export const sfx = {
   // per-character death clip (assets/die-<kind>[n].mp3); vol 0 just preloads
-  kindDie(k, vol = 1) {
+  kindDie(k, vol = 1, chance = 1, gap = 0.6) {
     if (!ac || !kindUrls[k]) return;
     const o = kindSnd[k] ||= { bufs: [], at: 0, last: null };
     if (!o.req) { o.req = true; for (const u of kindUrls[k]) fetch(u).then((r) => r.arrayBuffer()).then((b) => ac.decodeAudioData(b, (d) => { o.bufs.push(d); }, () => {})).catch(() => {}); }
-    if (!vol || !o.bufs.length || ac.currentTime - o.at < 0.6) return;
+    if (!vol || !o.bufs.length || ac.currentTime - o.at < gap || Math.random() > chance) return;
     o.at = ac.currentTime;
     const pool = o.bufs.length > 1 ? o.bufs.filter((b) => b !== o.last) : o.bufs, buf = o.last = pool[Math.floor(Math.random() * pool.length)];
     const src = ac.createBufferSource(), g = ac.createGain();
