@@ -4,6 +4,7 @@ import { isTouch } from '../input.js';
 import { sfx, music } from '../audio.js';
 import { poster, billboard, solarArray, bucket, hotpot, tennisCourt, appleBin, skySerpent } from '../props.js';
 import { makeViewmodel } from '../guns.js';
+import { makeRagdoll } from '../ragdoll.js';
 import { animeChar, animAnime, lodAnime, maidDress } from '../anime.js';
 import { noiseNormal, canvasNormal, motes, glowTex } from '../gfx.js';
 import { FX, hdr, box, wall, makeDude, animDude, textSprite, canvasTex, collide, rayBoxes, raySphere, rand, clamp } from '../util.js';
@@ -217,6 +218,7 @@ export function createFps(ctx) {
       const u = new SpeechSynthesisUtterance(line.replace(/~|uwu|owo/g, '')); u.pitch = 1.9; u.rate = 1.15; u.volume = 0.5; speechSynthesis.speak(u);
     }
   }
+  const ragdolls = [];
   const coop = new Coop(ctx, 'fps', scene, {
     makeEnemy(e) {
       const boss = e.k === 'boss', T = TYPES[e.st] || TYPES[0], hc = boss ? 0xf4f4ff : T.hair[e.id % T.hair.length];
@@ -229,17 +231,27 @@ export function createFps(ctx) {
       return out;
     },
     makeAvatar(p) {
-      const g = makeDude({ shirt: 0x2b5fb8, pants: 0x23304a, hat: 0x1c2c4c });
+      const fb = makeDude({ shirt: 0x2b5fb8, pants: 0x23304a, hat: 0x1c2c4c });
+      const kb = box(0.1, 0.42, 0.14, 0x20242c, { y: -0.6, z: 0.18 }); fb.userData.armR.add(kb);
+      const g = animeChar({ model: 'guy_a', height: 1.8, fallback: fb, shadow: !isTouch, tint: { Tops: 0x4a7ad8, Bottoms: 0x2a3550, Hair: 0x4a3a34 },
+        dress: (rig) => { if (!rig.handR) return; const sg = rig.handR.position.x < 0 ? -1 : 1, gun = box(0.34, 0.07, 0.05, 0x20242c, { x: sg * 0.14, y: 0.03 }); gun.add(box(0.05, 0.1, 0.04, 0x20242c, { x: -sg * 0.08, y: -0.07 })); rig.handR.add(gun); } });
       const t = textSprite(p.n || '?', { size: 0.42, color: '#8fd0ff' }); t.position.y = 2.45; g.add(t);
       return g;
     },
     animEnemy(e, dt) { lodAnime(e.obj, Math.hypot(e.x - me.x, e.z - me.z) > (me.scoped ? 60 : 14)); e.aimT = Math.max(0, (e.aimT || 0) - dt); if (!animAnime(e.obj, dt, { moving: e.moving, aim: e.aimT > 0 || !e.moving ? 1 : 0.35 })) animDude(e.obj.userData.fallback, dt, e.moving, 1); e.obj.scale.setScalar(esc(e) * (e.flash > 0 ? 1.12 : 1)); if (e.sayT > 0) e.sayT -= dt; if (e.flash > 0.2 && Math.random() < 0.02) say(e, pick(LINES.hurt)); },
-    animAvatar(a, p, dt, moving) { animDude(a.obj, dt, moving, 1); },
-    onDie(m) {
+    animAvatar(a, p, dt, moving) { if (!animAnime(a.obj, dt, { moving, aim: 1 })) animDude(a.obj.userData.fallback, dt, moving, 1); },
+    onDie(m, obj) {
+      let kept = false;
+      if (obj?.userData.rig) {
+        const dx = m.x - me.x, dz = m.z - me.z, l = Math.hypot(dx, dz) || 1, mine = m.by === net.id, vx = mine ? dx / l * 5 : rand(-3, 3), vz = mine ? dz / l * 5 : rand(-3, 3);
+        if (ragdolls.length >= (isTouch ? 3 : 6)) ragdolls.shift().remove();
+        ragdolls.push(makeRagdoll(scene, { x: m.x, z: m.z, r: obj.rotation.y, vx, vz, vy: 4, scale: obj.scale.x, body: obj })); kept = true;
+      }
       fx.burst(m.x, 1.2, m.z, 0xff7ab8, 18, 5); sfx.waifuDie(clamp(1.2 - Math.hypot(m.x - me.x, m.z - me.z) / 60, 0.35, 1)); fx.text('💗', m.x + rand(-0.5, 0.5), 1.6, m.z + rand(-0.5, 0.5), '#ff7ab8', 0.5); fx.text(pick(LINES.die), m.x, 2.3, m.z, '#ff9ad0', 0.75);
       ui.toast(`<b>${m.n || '?'}</b> ︻╦╤─ ${m.k === 'boss' ? 'Head Maid' : (TYPES[m.st] || TYPES[0]).tag.toLowerCase()}`);
       if (m.by === net.id) { const now = performance.now(); me.streak = now - (me.streakT || 0) < 4500 ? (me.streak || 1) + 1 : 1; me.streakT = now; if (me.streak >= 2) { const c = ['DOUBLE KILL', 'TRIPLE KILL', 'ULTRA KILL', 'RAMPAGE', 'BIG BRYAN ENERGY'][Math.min(4, me.streak - 2)]; ui.toast(`<b style="color:#ffe14a">${c}</b> · +$${me.streak * 100}`); pay(me.streak * 100, c.toLowerCase()); if (me.streak >= 3) sfx.go?.(); }
       sfx.kill(); mark(2); me.kills++; pay(m.k === 'boss' ? 1500 : (TYPES[m.st] || TYPES[0]).pay, 'kill'); }
+      return kept;
     },
     hostTick,
     adopt: (e) => { if (e.k === 'boss') { e.sum = Math.max(coop.shared.bp?.[0] === e.id ? coop.shared.bp[1] : 0, e.hp < e.mhp * 0.33 ? 2 : e.hp < e.mhp * 0.66 ? 1 : 0); e.bt = 4; } e.cd = rand(1, 2.5); e.flank ??= e.id % 2 ? 1 : -1; e.raid ??= 0; e.wind = 0; e.stuck = 0; },
@@ -542,6 +554,7 @@ export function createFps(ctx) {
     Object.assign(coop.me, { x: me.x, y: me.y, z: me.z, r: me.yaw + Math.PI, hp: me.hp });
     coop.update(dt, { n: ctx.name });
     fx.update(dt);
+    for (let i = ragdolls.length - 1; i >= 0; i--) if (!ragdolls[i].update(dt)) ragdolls.splice(i, 1);
     const buying = s.ph < ROUNDS && s.sp !== s.ph;
     if (s.ph !== lastPh) {
       if (lastPh >= 0 && s.ph > lastPh) { pay(1400 + s.ph * 400, 'round won'); me.hp = Math.min(100, me.hp + 40); if (s.ph < ROUNDS) { ui.banner(`ROUND ${s.ph} SURVIVED<small>Buy time: press ${isTouch ? '$' : 'B'} to gear up. ${s.ph === ROUNDS - 1 ? 'Final round: the Head Maid is coming.' : 'They are getting better at this.'}</small>`, 3200); sfx.quest(); } }

@@ -26,8 +26,9 @@ export class Coop {
     this.on('die', (m) => {
       const e = this.ents.get(m.id);
       if (e) this.ents.delete(m.id);
-      const obj = e?.obj; if (obj) { this.scene.remove(obj); obj.userData.dispose?.(); }
-      this.o.onDie?.(m);
+      const obj = e?.obj;
+      // onDie may keep the body (returns true) to throw it around as a ragdoll
+      if (!this.o.onDie?.(m, obj) && obj) { this.scene.remove(obj); obj.userData.dispose?.(); }
     });
   }
 

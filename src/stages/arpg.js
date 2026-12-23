@@ -166,12 +166,12 @@ function createArpg(ctx, cfg) {
     },
     animAvatar(a, p, dt, moving) { anim(a.obj, dt, moving, 0); },
     elite: (e) => isElite(e),
-    onDie(m) {
-      const kd = cfg.kinds[m.k];
+    onDie(m, obj) {
+      const kd = cfg.kinds[m.k]; let kept = false;
       if (kd.rag && (m.rv || Math.random() < 0.35)) {
         const rv = m.rv || [rand(-5, 5), rand(-5, 5)];
         if (ragdolls.length > 14) ragdolls.shift().remove();
-        ragdolls.push(makeRagdoll(scene, { x: m.x, z: m.z, r: Math.atan2(rv[0], rv[1]), vx: rv[0], vz: rv[1], vy: m.rv ? 10 : 5, scale: kd.scale || 1, ...kd.rag }));
+        ragdolls.push(makeRagdoll(scene, { x: m.x, z: m.z, r: Math.atan2(rv[0], rv[1]), vx: rv[0], vz: rv[1], vy: m.rv ? 10 : 5, scale: obj?.userData.rig ? obj.scale.x : kd.scale || 1, ...kd.rag, body: obj?.userData.rig ? (kept = true, obj) : null }));
         if (kd.lines) say(pick(kd.lines.die), m.x, m.z, kd.lines === FANS ? '#ffb0d8' : '#ffd0d0', kd.lines !== FANS);
       }
       fx.burst(m.x, 1, m.z, kd.color, kd.boss ? 60 : 12, kd.boss ? 12 : 5, kd.boss ? 0.3 : 0.14);
@@ -188,6 +188,7 @@ function createArpg(ctx, cfg) {
         else if (m.el) { drop('item', m.x, m.z, Math.random() < 0.5 ? 2 : 1); drop('gold', m.x + 0.8, m.z + 0.4); }
         else if (r < 0.2) drop('item', m.x, m.z, r < 0.03 ? 2 : r < 0.09 ? 1 : 0); else if (r < 0.6) drop('gold', m.x, m.z); else if (r < 0.78) drop('orb', m.x, m.z);
       }
+      return kept;
     },
     hostTick,
     onHit(e, m) { const mine = m.f === net.id; if (mine || Math.hypot(e.x - me.x, e.z - me.z) < 30) fx.text(`${m.d >= 999 ? 'SPLAT' : m.d}`, e.x + rand(-0.4, 0.4), (cfg.kinds[e.k].height || 2) + 0.6, e.z, mine ? '#ffe14a' : '#ddd', mine ? 0.42 : 0.3); },
