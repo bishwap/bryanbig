@@ -1,5 +1,8 @@
-// All sound is synthesised, apart from the waifu death clip.
+// All sound is synthesised, apart from the death clips.
 const dieUrls = Object.values(import.meta.glob('./assets/waifu-die*.mp3', { eager: true, query: '?url', import: 'default' }));
+const kindUrls = {};
+for (const [f, u] of Object.entries(import.meta.glob('./assets/die-*.mp3', { eager: true, query: '?url', import: 'default' }))) (kindUrls[f.match(/die-([a-z]+)/)[1]] ||= []).push(u);
+const kindSnd = {};
 const dieBufs = []; let dieReq = false, dieAt = 0, dieLast = null;
 let ac, master, musicGain, musicTimer = null;
 
@@ -57,6 +60,18 @@ function gong() {
 }
 
 export const sfx = {
+  // per-character death clip (assets/die-<kind>[n].mp3); vol 0 just preloads
+  kindDie(k, vol = 1) {
+    if (!ac || !kindUrls[k]) return;
+    const o = kindSnd[k] ||= { bufs: [], at: 0, last: null };
+    if (!o.req) { o.req = true; for (const u of kindUrls[k]) fetch(u).then((r) => r.arrayBuffer()).then((b) => ac.decodeAudioData(b, (d) => { o.bufs.push(d); }, () => {})).catch(() => {}); }
+    if (!vol || !o.bufs.length || ac.currentTime - o.at < 0.6) return;
+    o.at = ac.currentTime;
+    const pool = o.bufs.length > 1 ? o.bufs.filter((b) => b !== o.last) : o.bufs, buf = o.last = pool[Math.floor(Math.random() * pool.length)];
+    const src = ac.createBufferSource(), g = ac.createGain();
+    src.buffer = buf; src.playbackRate.value = 0.96 + Math.random() * 0.08; g.gain.value = 0.9 * vol;
+    src.connect(g); g.connect(master); src.start();
+  },
   deathCry(vol = 1, force = false) {
     if (!ac) return;
     if (!dieReq) { dieReq = true; for (const u of dieUrls) fetch(u).then((r) => r.arrayBuffer()).then((b) => ac.decodeAudioData(b, (d) => { dieBufs.push(d); }, () => {})).catch(() => {}); }
