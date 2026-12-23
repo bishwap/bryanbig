@@ -279,7 +279,7 @@ export function createKart(ctx) {
     const n = ais.indexOf(a);
     for (const o of blocks) {
       const g = o.d - a.d; if (g < -5 || g > 26 || Math.abs(l - o.lat) >= 3.3) continue;
-      const safe = o.lat ? -Math.sign(o.lat) * (1 + (n % 3) * 1.2) : (a.lat >= 0 ? 1 : -1) * (3.7 + (n % 2) * 0.7), w = clamp(Math.min((26 - g) / 14, (g + 5) / 3), 0, 1);
+      const safe = o.lat ? -Math.sign(o.lat) * (1 + (n % 3) * 1.2) : (a.lat >= 0 ? 1 : -1) * (4.7 + (n % 2) * 0.5), w = clamp(Math.min((26 - g) / 14, (g + 5) / 3), 0, 1);
       l = lerp(l, safe, w * w * (3 - 2 * w));
     }
     return clamp(l, -HW + 1.4, HW - 1.4);

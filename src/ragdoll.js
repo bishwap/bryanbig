@@ -15,14 +15,14 @@ const NEXT = { armL: 'foreL', foreL: 'handL', armR: 'foreR', foreR: 'handR', leg
 const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3(), qa = new THREE.Quaternion(), qr = new THREE.Quaternion(), qi = new THREE.Quaternion(), mb = new THREE.Matrix4();
 
 // `body`: an animeChar group (the fallen character itself) to pose from the joints instead of drawing sticks.
-export function makeRagdoll(scene, { x, z, r = 0, vx = 0, vz = 0, vy = 9, scale = 1, skin = 0xa9744f, shirt = 0xf4f4f4, pants = 0x24283a, hair = 0x0c0c0c, body = null }) {
+export function makeRagdoll(scene, { x, z, r = 0, vx = 0, vz = 0, vy = 9, scale = 1, skin = 0xa9744f, shirt = 0xf4f4f4, pants = 0x24283a, hair = 0x0c0c0c, body = null, lift = 0.02 }) {
   const g = new THREE.Group(), cols = { skin, shirt, pants };
   const c = Math.cos(r), s = Math.sin(r), spin = (Math.random() - 0.5) * 14;
   const pts = J.map(([jx, jy]) => {
     const p = new THREE.Vector3(x + jx * c * scale, jy * scale + 0.1, z - jx * s * scale);
     // upper body gets thrown harder than the feet so the body tumbles
     const k = 0.55 + jy * 0.55, v = new THREE.Vector3(vx * k + (Math.random() - 0.5) * 5 + jx * spin * c, vy * (0.7 + jy * 0.35) + Math.random() * 3, vz * k + (Math.random() - 0.5) * 5 - jx * spin * s);
-    return { p, o: p.clone().addScaledVector(v, -1 / 60), g: ((jy > 1.5 ? 0.26 : jy > 0.7 && !jx ? 0.2 : 0.11) + (body ? 0.16 : 0)) * scale };
+    return { p, o: p.clone().addScaledVector(v, -1 / 60), g: ((jy > 1.5 ? 0.26 : jy > 0.7 && !jx ? 0.2 : 0.11) + (body ? lift : 0)) * scale };
   });
   const sticks = S.map(([a, b, rad, key, st]) => {
     let m = null;

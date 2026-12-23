@@ -245,7 +245,7 @@ export function createFps(ctx) {
       if (obj?.userData.rig) {
         const dx = m.x - me.x, dz = m.z - me.z, l = Math.hypot(dx, dz) || 1, mine = m.by === net.id, vx = mine ? dx / l * 5 : rand(-3, 3), vz = mine ? dz / l * 5 : rand(-3, 3);
         if (ragdolls.length >= (isTouch ? 3 : 6)) ragdolls.shift().remove();
-        ragdolls.push(makeRagdoll(scene, { x: m.x, z: m.z, r: obj.rotation.y, vx, vz, vy: 4, scale: obj.scale.x, body: obj })); kept = true;
+        ragdolls.push(makeRagdoll(scene, { x: m.x, z: m.z, r: obj.rotation.y, vx, vz, vy: 4, scale: obj.scale.x, body: obj, lift: 0.24 })); kept = true;
       }
       fx.burst(m.x, 1.2, m.z, 0xff7ab8, 18, 5); sfx.waifuDie(clamp(1.2 - Math.hypot(m.x - me.x, m.z - me.z) / 60, 0.35, 1)); fx.text('💗', m.x + rand(-0.5, 0.5), 1.6, m.z + rand(-0.5, 0.5), '#ff7ab8', 0.5); fx.text(pick(LINES.die), m.x, 2.3, m.z, '#ff9ad0', 0.75);
       ui.toast(`<b>${m.n || '?'}</b> ︻╦╤─ ${m.k === 'boss' ? 'Head Maid' : (TYPES[m.st] || TYPES[0]).tag.toLowerCase()}`);
